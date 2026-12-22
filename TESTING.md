@@ -1,0 +1,63 @@
+# Test harness notes
+
+Goal: every acceptance criterion in SPEC.md has a test that comes back pass or fail, so Claude Code can check its own work without Rob watching.
+
+## Layers
+1. Unit tests (pure core, fastest, run everywhere including cloud Linux sessions)
+   - Vehicle filter: reads from `config/vehicles.json` (tests load a fixture copy and also the real file); flipping one value in the fixture changes the visible items; a malformed file throws a clear error; each vehicle shows exactly its matrix items; the E400 and M300 show their vendor command link and sensor check boxes and never the RFD, ELRS, Gyro, Accel or Compass boxes, while the Striver Mini shows the reverse; custom profile shows only toggled items; optional items hidden when not fitted.
+   - Custom build toggles: profile save and load round-trips; an unknown item ID in an old profile is ignored, not a crash.
+   - Soak lock: calibration row refused at 9:59 elapsed, allowed at 10:00; Payload Reset clears the soak.
+   - Reset per tab: Setup, Payload, Pre-flight, Fly and Post-flight each clear only their own checks; Reset on one tab leaves every other tab unchanged.
+   - Save-before-Reset: log-tab Reset refused while dirty, allowed after Save; Save works with no network.
+   - Unchecked-needs-note: Save refused with an unchecked item lacking a note; accepted with a note; whitespace-only note counts as no note.
+   - Flight ID: matches AIRCRAFT-YYMMDD-NN for M300, STRV, E400 and a profile code; same month and day in another year gives a different ID; NN starts at 01 and increments per code; each aircraft keeps its own counter on the same day; counter resets at local midnight (23:59 vs 00:00); counter survives an app restart.
+   - Profile codes: prefill from the name ("Hex v2" gives HEXV); a short name pads or asks for a code; a duplicate code (another profile, or M300, STRV, E400) is refused; an edited free code is accepted; codes are uppercase letters and digits only.
+   - Log entry builder: Inspections row and Items rows match the schema in SPEC.md 10.5 exactly. Pre rows carry lens_clean, sd_installed, soak_start_at, soak_end_at and calibrated_at (empty when the soak hasn't finished); Post rows carry none of them; Payload items appear in the Items tab under group Payload for Pre rows only; Post rows carry takeoff_at, landing_at, planned_min and actual_min; Pre and Post rows for one flight share a flight_id; relabelling a catalog item changes the label on new rows only and never the item_id.
+   - Fly warning: shown while Pre-flight is unsaved, gone after Save; Armed works either way.
+2. Timer tests with a fake clock
+   - Inject a clock object; tests move it forward instead of waiting.
+   - Cover: tab switch, background for 20 minutes then resume, app relaunch from stored timestamps, overrun state on the flight timer, Fly Reset.
+   - Soak-end notification: with the notifications module mocked, starting the soak schedules one notification for start plus 10:00; Payload Reset cancels it.
+3. Outbox and sync tests with a fake Sheets client
+   - The fake keeps rows in memory and can be told to fail: before write, after write but before reply, timeout, or auth expired.
+   - Cover: idempotent entry IDs (write-then-fail-then-retry gives one row), retry with backoff, ordering A, B, C, queue survives restart, waiting count and synced mark, and a simulated network-up event starting sync with no user action.
+   - Account selection: two fake accounts, each with its own fake Sheet. Entries saved under account A still sync to A's Sheet after switching to B; a refused sign-in on one account leaves the other working.
+   - Never call the real Google API in automated tests.
+4. Component tests for the tab flow
+   - Render each tab with test data; tap rows, Reset, Save; check badges and disabled states.
+   - Runs in the same test runner as unit tests (Jest + React Native Testing Library), so it also works in cloud sessions.
+5. End-to-end
+   - Tool: Maestro. Android emulator runs on any OS; the iOS simulator needs a Mac.
+   - One happy-path flow on both: pick E400, start soak, check Pre-flight, Save offline, Fly, Post-flight, Save, go online, see synced marks.
+   - Real Google sign-in and the real Sheet are checked by hand on the phone with a throwaway Sheet, once with the UCSC account and once with a personal one.
+
+## How Claude Code should run them
+- Before saying a feature is done: run the tests for that feature, then the full suite, then the typecheck, and paste the commands and their output.
+- Write the failing test for an acceptance criterion first, then the code.
+- Enforcement: a Stop hook in `.claude/settings.json` that runs the typecheck and tests and sends Claude back if either fails, and a deny rule so Claude can't read the folder holding Google credentials. Add these when the repo is created.
+- For review, ask a subagent to check the diff against SPEC.md acceptance criteria and report missing tests, skipping style.
+
+## Suggested first prompt in Claude Code
+"Read SPEC.md and TESTING.md, then write PLAN.md for build step 1 from SPEC.md section 14, listing the acceptance criteria it covers and the tests you'll write first. Don't write app code until I approve the plan."
+
+## Acceptance criteria to tests
+| Criteria | Where they're tested |
+| --- | --- |
+| AC-4.1 | Component tests: tap rows, badge count |
+| AC-4.2, 4.4 | Unit: Reset per tab; Soak lock; Timer tests (Fly Reset) |
+| AC-4.3 | Unit: Save-before-Reset; component tests for disabled Reset |
+| AC-5.1, 5.2 | Unit: Vehicle filter; Custom build toggles |
+| AC-5.3 to 5.7 | Unit: Flight ID; Profile codes; Log entry builder (shared flight_id) |
+| AC-6.1 to 6.3 | Timer tests with a fake clock; Unit: Soak lock |
+| AC-6.4 | Timer tests: soak-end notification |
+| AC-6.5, 6.6 | Unit: Log entry builder |
+| AC-8.1, 8.2 | Timer tests with a fake clock |
+| AC-8.3 | Unit: Log entry builder |
+| AC-8.4 | Unit: Fly warning |
+| AC-9.1, 9.2 | Unit: Vehicle filter (fixture flip, malformed file) |
+| AC-10.1 | Unit: Unchecked-needs-note |
+| AC-10.2, 10.4 | Outbox and sync tests (network-up, ordering, restart) |
+| AC-10.3 | Outbox and sync tests (write-then-fail-then-retry) |
+| AC-10.5 | Unit: Log entry builder (relabel) |
+| AC-11.1, 11.2 | Outbox and sync tests: account selection |
+| Whole flow | End-to-end happy path on Android emulator and iOS simulator |

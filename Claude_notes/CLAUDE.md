@@ -4,8 +4,8 @@ iPhone and Android checklist app for daily UAV flights (Calypso Monterey Bay). F
 
 ## Status
 - Stack (decided Dec 20): Expo (React Native) + TypeScript, one codebase for iPhone and Android.
-- Decisions and open items are in SPEC.md section 13; open item O2 needs Rob's answer before build step 6. If something new comes up, don't invent an answer; ask Rob, then record it in SPEC.md.
-- Built: step 1 (catalog, vehicles config, vehicle filter), step 2 (checking, Reset, Save rules, warnings, Flying again), step 3 (soak and flight timers, soak notification, times in entries), step 4 (flight IDs, build profiles, New flight, switching aircraft) and step 5 (local storage and the outbox). `App.tsx` is a temporary phone-check page until step 7. Next: a plan for step 6, Sheet rows and sync, which needs Rob's answer to O2. All steps are in SPEC.md section 14.
+- Decisions and open items are in SPEC.md section 13; open item O12 needs Rob's answer before step 7. If something new comes up, don't invent an answer; ask Rob, then record it in SPEC.md.
+- Built: step 1 (catalog, vehicles config, vehicle filter), step 2 (checking, Reset, Save rules, warnings, Flying again), step 3 (soak and flight timers, soak notification, times in entries), step 4 (flight IDs, build profiles, New flight, switching aircraft), step 5 (local storage and the outbox) and step 6 (Sheet rows and sync, against a fake Google client). `App.tsx` is a temporary phone-check page until step 7. Rob checked that page on his iPhone in Expo Go on Dec 22 and it worked as intended. Nothing calls the sync code yet: step 7 starts it, step 8 adds the real Google client. Next: a plan for step 7, the screens. All steps are in SPEC.md section 14.
 
 ## Commands
 - Install: npm install
@@ -26,7 +26,7 @@ iPhone and Android checklist app for daily UAV flights (Calypso Monterey Bay). F
 
 ## Gotchas
 - Timers must be computed from stored start timestamps, not from a ticking counter. iOS suspends backgrounded apps, so a counter would stop.
-- The Google Sheets append call has no idempotency key. Duplicate protection comes from the entry_id column (SPEC.md 10.4). Don't remove that check.
+- The Google Sheets append call has no idempotency key. Duplicate protection comes from the entry_id column (SPEC.md 10.4). Don't remove that check, or the 3-minute wait after a lost reply in `src/sync/syncer.ts`: Google can still write the first request that late.
 - Which gear each aircraft carries lives in `config/vehicles.json`. Change gear there, never by hard-coding vehicle checks in components.
 - Item IDs (like `pre.power.packs_charged`) are permanent once logged. Change labels freely; never reuse or rename an ID.
 - Never read or commit Google OAuth client secrets or tokens. They live outside the repo.

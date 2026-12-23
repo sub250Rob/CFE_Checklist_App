@@ -142,7 +142,7 @@ describe('saved entries', () => {
     const store = open();
     store.saveEntry(state, entry, ucsc);
     store.saveState(edit(newFlight(state), (c) => setGeneralNote(c, 'pre', 'changed')));
-    expect(reopen().entries()).toEqual([{ entry, sheet: ucsc, syncedAt: null }]);
+    expect(reopen().entries()).toEqual([{ entry, sheet: ucsc, syncedAt: null, sentAt: null }]);
   });
 });
 
@@ -215,4 +215,20 @@ describe('stored state that cannot be read', () => {
     expect(db.all('SELECT json FROM unreadable_state')).toEqual([expect.objectContaining({ json: bad })]);
     expect(reopen().load()).toEqual({ state: newAppState(), unreadable: false });
   });
+});
+
+test('the time an entry was sent is kept when reopened, and can be taken back', () => {
+  storeThree();
+  open().markSent('B', NOW);
+  expect(reopen().entries().map((s) => s.sentAt)).toEqual([null, NOW, null]);
+  open().markSent('B', null);
+  expect(open().entries().map((s) => s.sentAt)).toEqual([null, null, null]);
+});
+
+test('a database from before sent times opens with its entries and state', () => {
+  const state = storeThree([ucsc, null, null]);
+  db.exec('ALTER TABLE entries DROP COLUMN sent_at');
+  const store = reopen();
+  expect(store.load()).toEqual({ state, unreadable: false });
+  expect(store.entries().map((s) => [s.entry.entryId, s.sheet, s.sentAt])).toEqual([['A', ucsc, null], ['B', null, null], ['C', null, null]]);
 });

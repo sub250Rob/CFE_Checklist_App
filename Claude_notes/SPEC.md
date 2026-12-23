@@ -160,10 +160,10 @@ Acceptance criteria
 ## 10. Notes, Save and the living log
 10.1 Notes: Pre-flight and Post-flight each have a general notes field and a per-item note.
 10.2 Save: allowed when every visible item is checked, or every unchecked item has a note. Payload rows are exempt (section 6). Save stores the entry on the phone at once. Changing something and saving again makes a new entry with its own entry_id and the same flight ID; the latest saved_at is the current one, and earlier rows stay as history (Rob, Dec 22). Save does nothing if nothing has changed since the last Save.
-10.3 Sync: when online, the app appends saved entries to a Google Sheet. Synced entries get a gold mark; the tab shows a count still waiting. Failed syncs retry with backoff and never block the checklist.
+10.3 Sync: when online and open (Rob, Dec 22), the app appends saved entries to a Google Sheet. Synced entries get a gold mark; the tab shows a count still waiting. Failed syncs retry with backoff (10 seconds, doubling to 5 minutes) and never block the checklist. After a lost reply, that Sheet waits 3 minutes, because Google may still write the rows. A refused sign-in, or a missing tab or header, is reported and not retried on a timer.
 10.4 No duplicates: each entry has a UUID `entry_id`. Before appending, the app reads the Sheet's entry_id column and skips IDs already present. This matters because the append call can succeed on Google's side while the phone loses the reply, and a blind retry would add the row twice.
-10.5 Sheet layout:
-- Inspections tab, one row per Save: entry_id, flight_id, saved_at (local time with offset), aircraft, build_profile, phase (pre or post), checked, total, unchecked items with notes, general notes, lens_clean, sd_installed, soak_start_at, soak_end_at, calibrated_at (Pre rows only), planned_min, actual_min, takeoff_at, landing_at.
+10.5 Sheet layout. Columns are found by header name, so the pilot can add or move columns. The headers are the names below, with `unchecked_items` and `general_notes` for the two written out in words. Times are text with the offset, `actual_min` has one decimal, lens_clean and sd_installed are yes or no.
+- Inspections tab, one row per Save: entry_id, flight_id, saved_at (local time with offset), aircraft, build_profile, phase (pre or post), checked, total (both without the Payload rows; Rob, Dec 22), unchecked items with notes, general notes, lens_clean, sd_installed, soak_start_at, soak_end_at, calibrated_at (Pre rows only), planned_min, actual_min, takeoff_at, landing_at.
 - Items tab, one row per visible item: entry_id, flight_id, item_id, group, label, status (checked or unchecked), note. Payload checks appear here under group Payload, for Pre rows only.
 
 Acceptance criteria
@@ -232,10 +232,12 @@ Decided (Rob, Dec 22):
 - D20 A build profile's name and gear can change at any time. Its code can change until it is first used in a flight ID, then it's fixed. No deleting in v1.
 - D21 Entries saved before any Google Sheet is connected wait on the phone and go to the first Sheet connected.
 - D22 Entries stay on the phone after syncing; v1 has no delete. If the stored checklist can't be read, the app starts blank, says so and keeps the bad copy.
+- D23 On a Pre row in the Sheet, `checked` and `total` count the Pre-flight rows only, since Payload has its own columns.
+- D24 The app syncs only while it is open: on opening or returning to it, after each Save, and when the network returns.
 
 Open, needed by the build step named:
 - O10 (step 8) Reinstalling the app on a day already flown starts that day's numbers at 01 again. Decide in step 8 whether to read the used IDs from the Sheet.
-- O2 (step 6) Do `checked` and `total` on a Pre row count the Payload rows? Suggested: no, Pre-flight rows only, since Payload has its own columns.
+- O12 (step 6) What happens to waiting entries whose Sheet is deleted or unreachable? Suggested: say which are stuck and let the user send them to the current Sheet after confirming.
 
 Open, doesn't block the build:
 - Q9 and Q10 The GPS-loss row reminds the pilot to check the setting. Whether each aircraft meets the permit's "loiter on GPS loss" is for Rob to confirm; the M300 is expected to switch to ATTI.
@@ -247,8 +249,8 @@ Open, doesn't block the build:
 3. Timers with injected clock, soak notification, and times in entries (AC-6.1 to 6.6, 6.10, 8.1 to 8.3, 8.5, 8.8, 8.9).
 4. Flight ID, profile codes, New flight and vehicle switch (AC-5.3 to 5.10, 5.12, 5.13, 6.7, 8.7, 8.10).
 5. Local storage and outbox (stored half of AC-10.2, 10.4 and 11.1; AC-10.8, 11.4; restart halves of AC-5.2, 5.3, 6.3 and 8.1).
-6. Sheet row builder and Sheets sync with fake client (AC-10.2 to 10.5, 11.x; the Sheet columns for AC-6.5, 6.6 and 8.3).
+6. Sheet row builder and Sheets sync with fake client (AC-10.2 to 10.5; the sending half of 11.1 and 11.2; the Sheet columns for AC-6.5, 6.6 and 8.3).
 7. UI tabs and theme, component tests for the tab flow.
-8. Google sign-in and real Sheet, tested by hand on the phone. Needs a development build; Google sign-in doesn't run in Expo Go.
+8. Google sign-in and real Sheet (AC-11.3; the sign-in half of 11.1 and 11.2), tested by hand on the phone. Needs a development build; Google sign-in doesn't run in Expo Go.
 9. E2E flow on an Android emulator, then the iOS simulator on a Mac.
 10. Builds: Android APK for direct install; iPhone build for Rob's phone under the paid Apple Developer Program, with TestFlight if other iPhones need it.

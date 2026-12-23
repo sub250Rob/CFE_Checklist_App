@@ -14,6 +14,8 @@ export interface StoredEntry {
   sheet: Sheet | null;
   /** Null while it is waiting to sync. */
   syncedAt: Timestamp | null;
+  /** When it was last sent without an answer yet. Google may still add it for a few minutes after. */
+  sentAt: Timestamp | null;
 }
 
 export interface Loaded {
@@ -41,16 +43,23 @@ const TABLES = `
   CREATE TABLE IF NOT EXISTS unreadable_state (json TEXT NOT NULL);
 `;
 
+/** The first version of the entries table had no sent_at. */
+function addSentAt(db: Db): void {
+  const columns = db.all<{ name: string }>('SELECT name FROM pragma_table_info(\'entries\')');
+  if (!columns.some(({ name }) => name === 'sent_at')) db.exec('ALTER TABLE entries ADD COLUMN sent_at INTEGER');
+}
+
 interface EntryRow {
   json: string;
   account: string | null;
   sheet_id: string | null;
   synced_at: Timestamp | null;
+  sent_at: Timestamp | null;
 }
 
-function entryFromRow({ json, account, sheet_id: sheetId, synced_at: syncedAt }: EntryRow): StoredEntry {
+function entryFromRow({ json, account, sheet_id: sheetId, synced_at: syncedAt, sent_at: sentAt }: EntryRow): StoredEntry {
   const sheet = account !== null && sheetId !== null ? { account, sheetId } : null;
-  return { entry: JSON.parse(json), sheet, syncedAt };
+  return { entry: JSON.parse(json), sheet, syncedAt, sentAt };
 }
 
 /** The chosen aircraft is stored by ID, so its gear always comes from the current app version. */
@@ -77,10 +86,11 @@ export type Store = ReturnType<typeof openStore>;
 /** Storage on the phone: the app's state, and every saved entry. Everything here throws if storing fails. */
 export function openStore(db: Db, vehicles: Vehicles) {
   db.exec(TABLES);
+  addSentAt(db);
 
   const writeState = (state: AppState) => db.run('INSERT OR REPLACE INTO state (id, json) VALUES (1, ?)', [stateToJson(state)]);
 
-  const readEntries = () => db.all<EntryRow>('SELECT * FROM entries ORDER BY saved_order').map(entryFromRow);
+  const readEntries = (which = '') => db.all<EntryRow>(`SELECT * FROM entries ${which} ORDER BY saved_order`).map(entryFromRow);
 
   return {
     load(): Loaded {
@@ -120,7 +130,12 @@ export function openStore(db: Db, vehicles: Vehicles) {
 
     /** The entries not yet synced, in the order saved. */
     waiting(): StoredEntry[] {
-      return readEntries().filter((stored) => stored.syncedAt === null);
+      return readEntries('WHERE synced_at IS NULL');
+    },
+
+    /** Call just before sending, and with null once it is certain that nothing was written. */
+    markSent(entryId: string, at: Timestamp | null): void {
+      db.run('UPDATE entries SET sent_at = ? WHERE entry_id = ?', [at, entryId]);
     },
 
     markSynced(entryId: string, at: Timestamp): void {

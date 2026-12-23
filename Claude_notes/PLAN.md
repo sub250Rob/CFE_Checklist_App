@@ -1,85 +1,115 @@
-# PLAN: build step 5, saving on the phone and the outbox
+# PLAN: build step 6, Sheet rows and sync
 
-Status: approved by Rob and built Dec 22, 2026; the iPhone check is still to do. Approved with the suggested answer to both questions (the first is now D21 in SPEC.md).
-Spec: SPEC.md sections 10, 11, 12 and 14 (step 5). Steps 1 to 4 are built.
+Status: approved by Rob and built Dec 22, 2026. Question 2 is answered as suggested (D24). Question 1 is still open, so `store.moveWaiting` (test 19) is left out until Rob chooses.
+Spec: SPEC.md sections 10, 11 and 14 (step 6). Steps 1 to 5 are built. Rob's iPhone check of step 5 passed.
 
 ## What this step delivers
-- Everything the app remembers is stored on the phone, so closing the app, a dead battery or a restart loses nothing: the checklist, timers, chosen aircraft, flight numbers and build profiles.
-- The outbox: every saved entry is stored in order, along with which Sheet it belongs to and whether it has been synced. Step 6 sends them.
+- Each saved entry is turned into its Google Sheet rows: one on the Inspections tab, and one per checklist row on the Items tab.
+- Waiting entries are sent in order, without duplicates, and retried when something fails.
+- All of it runs against a stand-in for Google. Nothing contacts Google until step 8.
 
-## Questions for Rob (both answered: as suggested)
-1. **Entries saved before a Google Sheet is connected (O11).** The spec says each entry keeps the account and Sheet it was saved under, but on a new phone you may fly before signing in.
-   - Suggested: Save works anyway. Those entries wait, and go to the first Sheet you connect.
-   - Alternative: ask which Sheet they belong to when you connect one. Safer if the first account you sign in with might not be the right one for those flights, but it's an extra screen.
-2. **A first try on your iPhone.** So far nothing has run on a phone. The tests here use a real database on the Mac, but not the phone's own.
-   - Suggested: at the end of this step, replace Expo's placeholder page with a small check page, to be removed in step 7. You open it in the Expo Go app, tap a few times, close it fully and reopen it to see that everything is still there. It takes a few minutes, and would find a phone problem now rather than under all of step 7. If the App Store version of Expo Go doesn't support this Expo release yet, we skip it.
-   - Alternative: wait for the real screens in step 7.
+Already answered (Rob, Dec 22; now D23): on a Pre row, `checked` and `total` count the Pre-flight rows only, because Payload has its own columns.
+
+## Questions for Rob
+1. **Entries whose Sheet is gone (O12).** An entry keeps the Sheet it was saved under. If you delete that Sheet, or lose access to its account, its waiting entries can never be sent.
+   - Suggested: the app says which entries are stuck and lets you send them to the Sheet you're using now, after you confirm. It never moves them by itself. This adds one storage function now and a button in step 7.
+   - Alternative: they wait forever. They stay on the phone, but never reach a Sheet.
+2. **Syncing while the app is closed (O13).** iPhone and Android decide for themselves when a closed app may run, so it could be hours, or never.
+   - Suggested: sync only while the app is open: when you open or return to it, after each Save, and when the network comes back. If you leave the beach with entries waiting, they go the next time you open the app with signal.
+   - Alternative: also ask the phone for background time. It adds a library and more testing on phones, and still can't promise when it runs.
 
 The rest of this plan uses the suggested answers.
 
 ## Acceptance criteria covered
 | Criterion | In this step |
 | --- | --- |
-| AC-5.2 A build profile shows the same rows after a restart | Full; finishes the half left from step 1 |
-| AC-5.3 Flight numbers carry on after a restart | Full |
-| AC-6.3, 8.1 Timers are right after a relaunch | Full; finishes the half left from step 3 |
-| AC-10.2 Saving in airplane mode stores the entry | Storing it; syncing when the network returns is step 6 |
-| AC-10.4 Entries saved in order A, B, C stay in that order | The order in the outbox; the order in the Sheet is step 6 |
-| AC-11.1 Queued entries keep the Sheet they were saved under | The stored half; sending them is step 6 |
-| Section 12: all state survives closing and relaunching | Full |
+| AC-6.5, 6.6, 8.3 Payload and flight times | The Sheet columns; finishes these |
+| AC-10.2 An entry saved offline syncs when the network returns | Full, while the app is open (question 2) |
+| AC-10.3 A lost reply followed by a retry leaves one set of rows | Full |
+| AC-10.4 Entries arrive in order A, B, C | Full |
+| AC-10.5 Relabelling an item changes only new rows | Full |
+| AC-11.1 Queued entries go to the Sheet they were saved under | The sending half; signing in is step 8 |
+| AC-11.2 One account's refused sign-in leaves the other working | The sending half; the sign-in message is step 8 |
+
+SPEC.md section 14 put all of AC-11.x here. AC-11.3 (finding an app-made Sheet after a reinstall) moves to step 8, along with creating the Sheet, because both depend on the real sign-in.
 
 ## Rules this plan fixes
 The spec leaves these details open. Approving the plan approves them.
-- **Every change is stored as it happens**, not on a timer or when the app closes. Phones close apps without warning.
-- **A Save is all or nothing.** The entry, the used flight number and the "saved" mark on the tab are stored in one go. If the app dies halfway, either all of it happened or none of it did.
-- **If the phone can't store something**, for example because it is full, the app says so. A Save that failed is never shown as saved, and you can try again.
-- **Entries stay on the phone after syncing**, with their gold mark. They are small, and they act as a backup if a Sheet is deleted. v1 has no delete.
-- **If the stored checklist can't be read**, the app starts with a blank one and tells you, and keeps the unreadable copy rather than wiping it. Entries are stored separately and aren't affected.
-- **Gear comes from the current app version.** After an update that changes an aircraft's gear, a flight in progress shows the new rows.
+
+What the rows contain
+- **Times are text**, like `2026-12-22T14:05:09-08:00`, in the time zone the phone is in when it syncs. They sort correctly, but Sheets won't treat them as dates in a formula without converting them.
+- **`actual_min` has one decimal** (24.6), and is empty if takeoff or landing is missing. `planned_min` is written as typed.
+- **`lens_clean` and `sd_installed` are yes or no** on Pre rows, and empty on Post rows.
+- **The unchecked-items column** lists each unchecked row with its note, one per line. Unfinished Payload rows aren't in it; they show in their own columns and on the Items tab.
+- **Notes are always plain text**, so one that starts with "=" doesn't become a formula.
+
+Your own changes to the Sheet
+- **Columns are found by their header name**, so you can add or move columns. If a tab or header the app needs has been renamed or removed, it sends nothing to that Sheet and says what's missing.
+- **A row you delete in the Sheet isn't sent again** once the app has marked it synced.
+
+Sending
+- **An entry can't be half-written.** Both tabs' rows go in one request, which Google applies completely or not at all.
+- **Order is kept within each Sheet.** If one entry fails, later ones for that Sheet wait behind it. Other Sheets carry on.
+- **Retries wait longer each time:** 10 seconds, doubling up to 5 minutes. Opening the app, a Save or the network returning tries again at once. A refused sign-in or a problem with the Sheet isn't retried on the timer, because waiting won't fix it.
+- **After a lost reply, that Sheet waits 3 minutes**, whatever else happens, then checks which IDs are there before sending again. Google may still be working on the first request, for up to 3 minutes, and sending sooner could add the entry twice. The time of sending is stored, so closing the app doesn't skip the wait.
 
 ## New library
-`expo-sqlite`, Expo's own package for SQLite, the database built into both kinds of phone. It works in Expo Go. I chose it over simple key-value storage because a Save has to store several things in one go.
+`expo-network`, Expo's own package, to notice when the network returns. It works in Expo Go and doesn't ask the user for permission.
 
 ## Files
 | File | Holds |
 | --- | --- |
-| `src/storage/store.ts` | All storing and loading: the app's state, the entries and the outbox |
-| `src/storage/db.ts` | The few database operations the store needs, so tests can swap the database |
-| `src/storage/expoDb.ts` | The only file that uses `expo-sqlite` |
-| `src/storage/__tests__/store.test.ts` | Tests against a real SQLite database, using the one built into Node |
-| `App.tsx` | The temporary check page (question 2) |
+| `src/core/sheetRows.ts` | Turns an entry into its rows, and lines them up with the Sheet's headers |
+| `src/sync/sheetsClient.ts` | The two things sync needs from Google, and the kinds of failure |
+| `src/sync/testing/fakeSheets.ts` | The stand-in: Sheets in memory that can be told to fail |
+| `src/sync/syncer.ts` | What to send, in what order, and when to retry |
+| `src/sync/triggers.ts` | Starts a sync on open, on return to the app and when the network returns. The only file that uses `expo-network` |
+| `src/storage/store.ts` | Gains the time an entry was last sent, and moving stuck entries |
 
-The database has two tables: one holding the app's state, and one with a row per entry, in the order saved. It carries a version number so later app versions can upgrade it.
+The entries table gets one new column. A phone that already has the step 5 database, such as Rob's test phone, is upgraded in place and keeps its entries.
 
 ## Functions
 | Function | Does |
 | --- | --- |
-| `openStore(db, vehicles)` | Creates the tables on first use |
-| `load()` | The stored state, a new one on first launch, or a new one marked "unreadable" |
-| `saveState(state)` | After every change |
-| `saveEntry(state, entry, sheet)` | After a Save: the entry and the state together. `sheet` is empty if none is connected |
-| `entries()`, `waiting()` | All entries, and the ones not yet synced, oldest first |
-| `markSynced(entryId, time)` | Used by step 6 |
-| `connectSheet(sheet)` | Gives waiting entries that have no Sheet this one (question 1) |
+| `sheetRows(entry)` | The Inspections row and the Items rows, by column name |
+| `lineUp(headers, row)` | Values in the Sheet's own column order, or which headers are missing |
+| `client.read(sheet)` | Both tabs' headers and the entry IDs already there |
+| `client.append(sheet, inspections, items)` | Adds the rows to both tabs in one request |
+| `syncer.sync()` | Sends what's waiting. A call during a sync doesn't start a second one, but anything saved meanwhile is still sent |
+| `syncer.status()` | For step 7: how many are waiting, and any Sheet that needs attention and why |
+| `store.markSent(entryId, time)` | Just before sending |
+| `store.moveWaiting(from, to)` | Gives a stuck Sheet's waiting entries to another Sheet (question 1) |
 
 ## Tests to write first
-"Reopened" means a new store on the same database file, as after closing the app.
-1. First launch gives a blank state with no aircraft and nothing waiting.
-2. A half-finished flight comes back exactly as it was when reopened: checks, notes, planned time, aircraft, flight ID and Payload.
-3. A soak and a flight timer started before closing show the right time when reopened 20 minutes later. (AC-6.3, 8.1)
-4. A custom profile shows the same rows when reopened, and the next flight number carries on. (AC-5.2, 5.3)
-5. Entries A, B, C come back in that order when reopened, even if the phone's clock moved backwards between them. (AC-10.4)
-6. An entry comes back exactly as saved, and later changes to the checklist or a profile name don't alter it.
-7. If storing the entry fails, the state isn't stored either, and the reverse. The error reaches the caller.
-8. The same entry can't be stored twice.
-9. Marking B synced leaves A and C waiting, in order, and B still in the full list. This holds when reopened.
-10. Entries keep the Sheet they were saved under when a second Sheet is connected. (AC-11.1)
-11. Entries with no Sheet get the first one connected, and only those. (O11)
-12. Unreadable state gives a blank one marked "unreadable", keeps the bad copy, and leaves the entries alone. The same goes for state written by a newer app version.
-13. A gear change in the config shows up in a stored flight when reopened.
+Rows
+1. A Pre entry gives the exact Inspections row in SPEC.md 10.5, with counts that leave out Payload. (D23)
+2. A Post entry has takeoff, landing, planned and actual minutes, and no Payload values. (AC-6.6, 8.3)
+3. An unfinished soak leaves `soak_end_at` and `calibrated_at` empty. (AC-6.5)
+4. Items has one row per checklist row, with Payload under its own group on Pre entries only.
+5. An entry saved before a relabel keeps its old label, and the item ID is the same before and after. (AC-10.5)
+6. Times carry the right offset in winter and in summer.
+7. Added or moved columns still get the right values; a missing header is named.
+
+Sync, with the stand-in and a fake clock
+8. A, B, C arrive in order and are marked synced. (AC-10.4)
+9. Saved offline, then the network returns: it syncs with no tap. (AC-10.2)
+10. Google writes the rows but the reply is lost: after the retry there is one Inspections row and one set of Items rows. (AC-10.3)
+11. After a lost reply nothing is sent for 3 minutes, even if the app is closed and reopened or the network returns.
+12. A failure before writing is retried at 10, 20, 40 seconds and so on, up to 5 minutes; a success resets the wait.
+13. If B fails, C isn't sent ahead of it.
+14. Two accounts: entries saved under A still go to A's Sheet after switching to B. (AC-11.1)
+15. With A's sign-in refused, B's entries still sync and A's stay waiting. (AC-11.2)
+16. A missing tab or header sends nothing to that Sheet and reports it; other Sheets carry on.
+17. Two syncs started at once send each entry once, and an entry saved during a sync is sent too.
+18. Entries with no Sheet stay waiting and don't hold up others.
+
+Storage
+19. Moving stuck entries changes only the waiting ones from that Sheet; synced entries stay as they were.
+20. A step 5 database opens with its entries and state intact.
 
 ## Done when
-The tests above pass, breaking the code on purpose is caught by a test, the full suite, `npx tsc --noEmit`, `npx eslint .` and a trial bundle for both phones are clean, and the output has been shown to Rob. If you agree to question 2, the check page has also been tried on your iPhone.
+The tests above pass, breaking the code on purpose is caught by a test, the full suite, `npx tsc --noEmit`, `npx eslint .` and a trial bundle for both phones are clean, and the output has been shown to Rob.
 
 ## Not in this step
-Sending anything to Google, retries, and noticing when the network returns (step 6). The real screens, the waiting count, gold marks and error messages (step 7). Signing in and choosing a Sheet (step 8).
+- **Step 7:** the waiting count, gold marks, messages, and the button for stuck entries.
+- **Step 8:** the real Google connection, signing in, and creating or finding a Sheet. Also check there by hand what happens to a Sheet in Drive's trash: Google might still accept rows, and they would be lost when the trash empties.

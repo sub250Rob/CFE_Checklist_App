@@ -2,7 +2,12 @@ import type { Timestamp } from '../core/types';
 
 /** Minutes and seconds left, like 7:42. Shows 0:00 only once the time is really up. */
 export function countdown(ms: number): string {
-  const seconds = Math.ceil(ms / 1000);
+  return stopwatch(Math.ceil(ms / 1000) * 1000);
+}
+
+/** Minutes and seconds gone by, like 18:24. */
+export function stopwatch(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
   return `${Math.floor(seconds / 60)}:${twoDigits(seconds % 60)}`;
 }
 

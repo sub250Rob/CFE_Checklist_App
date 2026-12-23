@@ -232,3 +232,20 @@ test('a database from before sent times opens with its entries and state', () =>
   expect(store.load()).toEqual({ state, unreadable: false });
   expect(store.entries().map((s) => [s.entry.entryId, s.sheet, s.sentAt])).toEqual([['A', ucsc, null], ['B', null, null], ['C', null, null]]);
 });
+
+test('AC-11.5: moving stuck entries changes only the waiting ones of that Sheet, and sends them afresh', () => {
+  storeThree([ucsc, ucsc, personal]);
+  const store = open();
+  store.markSynced('A', NOW);
+  store.markSent('B', NOW);
+  const other: Sheet = { account: 'lab', sheetId: 'sheet-new' };
+  store.moveWaiting(ucsc, other);
+  expect(reopen().entries().map((s) => [s.sheet, s.syncedAt, s.sentAt])).toEqual([
+    [ucsc, NOW, null],
+    [other, null, null],
+    [personal, null, null],
+  ]);
+  // The same Sheet through another account is a different place.
+  open().moveWaiting({ account: 'personal', sheetId: 'sheet-new' }, ucsc);
+  expect(open().entries().map((s) => s.sheet)).toEqual([ucsc, other, personal]);
+});

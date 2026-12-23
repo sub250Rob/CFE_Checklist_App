@@ -1,8 +1,9 @@
 import { memo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CREAM, DIMMED, GOLD, NAVY, TAP_HEIGHT } from '../theme';
+import { CREAM, DIMMED, GOLD, NAVY, NOTE_WIDTH, TAP_HEIGHT } from '../theme';
 import { Field } from './Field';
+import { Flash } from './Flash';
 import { Words } from './Words';
 
 interface Props {
@@ -16,6 +17,9 @@ interface Props {
   note?: string;
   /** Outlined because a Save was refused over it. */
   missing?: boolean;
+  /** Set to a new number to flash the row. */
+  flash?: number;
+  onFlashed?: () => void;
   onTap: (id: string) => void;
   /** Left out for rows that take no note. */
   onNote?: (id: string, note: string) => void;
@@ -32,6 +36,8 @@ export const Row = memo(function Row({
   locked = false,
   note = '',
   missing = false,
+  flash,
+  onFlashed,
   onTap,
   onNote,
   minutes,
@@ -83,6 +89,7 @@ export const Row = memo(function Row({
       {onNote && (noteOpen || note !== '') && (
         <Field label={`Note: ${label}`} value={note} onChangeText={(text) => onNote(id, text)} placeholder="Note" placeholderTextColor={GOLD} multiline />
       )}
+      {flash !== undefined && onFlashed && <Flash key={flash} id={id} onDone={onFlashed} />}
     </View>
   );
 });
@@ -109,7 +116,7 @@ const styles = StyleSheet.create({
   detail: { fontSize: 13, marginTop: 2 },
   onGold: { color: NAVY },
   minutes: { width: 84, textAlign: 'center', backgroundColor: NAVY },
-  noteButton: { width: TAP_HEIGHT, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderColor: GOLD },
+  noteButton: { width: NOTE_WIDTH, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderColor: GOLD },
   noteButtonOnGold: { borderColor: NAVY },
-  noteWord: { fontSize: 13 },
+  noteWord: { fontSize: 17 },
 });

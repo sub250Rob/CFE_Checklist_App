@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { currentAircraft, tapRow } from '../../core/appState';
 import { resetTab, tabRows } from '../../core/checklist';
@@ -10,6 +10,7 @@ import { countdown, moment } from '../format';
 import { Button } from '../parts/Button';
 import { Group } from '../parts/Group';
 import { NoAircraft } from '../parts/NoAircraft';
+import { Page } from '../parts/Page';
 import { Row } from '../parts/Row';
 
 const SOAK = 'payload.soak';
@@ -34,7 +35,7 @@ export function Payload({ session, view, now, ask }: TabProps) {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <Page>
       <Group name="Payload" />
       {tabRows(checklist, aircraft, 'payload', now).rows.map((row) => (
         <Row
@@ -50,7 +51,7 @@ export function Payload({ session, view, now, ask }: TabProps) {
       <View style={styles.buttons}>
         <Button label="Reset" onPress={reset} />
       </View>
-    </ScrollView>
+    </Page>
   );
 }
 
@@ -68,7 +69,4 @@ function detail(id: string, { soakStartAt, calibratedAt }: PayloadTimes, now: Ti
   return undefined;
 }
 
-const styles = StyleSheet.create({
-  page: { padding: 16, gap: 8 },
-  buttons: { flexDirection: 'row', marginTop: 8 },
-});
+const styles = StyleSheet.create({ buttons: { flexDirection: 'row', marginTop: 8 } });

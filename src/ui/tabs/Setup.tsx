@@ -1,39 +1,38 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { changeProfile, chooseAircraft, createProfile, currentFlightId, mustAskFirst, newFlight } from '../../core/appState';
+import { changeProfile, chooseAircraft, createProfile, currentFlightId, newFlight } from '../../core/appState';
 import type { AppState, BuildProfile, Vehicle } from '../../core/types';
 import { toggleableGear } from '../../core/visibleItems';
 import type { TabProps } from '../ChecklistApp';
 import { Button } from '../parts/Button';
 import { Corners } from '../parts/Corners';
 import { Notice } from '../parts/Notice';
+import { Page } from '../parts/Page';
 import { Words } from '../parts/Words';
+import { startOver } from '../startOver';
+import { History } from './History';
+import { LogSheet } from './LogSheet';
 import { ProfileForm } from './ProfileForm';
 
-const UNSAVED = "This flight has checks, notes or times in it that aren't in the log. What isn't saved will be cleared. Payload stays.";
-
-export function Setup({ session, view, now, ask }: TabProps) {
-  const { state, entries, unreadable } = view;
+export function Setup(props: TabProps & { active: boolean }) {
+  const { session, view, now } = props;
+  const { state, unreadable } = view;
   const { chosen } = state;
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [lookingAtProfiles, setLookingAtProfiles] = useState(false);
   const { custom } = session.vehicles;
   const customChosen = chosen?.vehicle.id === custom.id;
-  const waiting = entries.filter((stored) => stored.syncedAt === null).length;
 
-  /** Asks first if the change would lose something, unless it changes nothing. */
-  const startOver = (yes: string, change: (state: AppState) => AppState) => {
-    if (change(state) === state) return;
-    if (mustAskFirst(state)) ask({ text: UNSAVED, yes, action: () => session.change(change) });
-    else session.change(change);
-  };
   const choose = (vehicle: Vehicle) => {
     setLookingAtProfiles(vehicle.id === custom.id);
-    if (vehicle.id !== custom.id) startOver('Clear and switch', (s) => chooseAircraft(s, vehicle));
+    if (vehicle.id !== custom.id) startOver(props, 'Clear and switch', (s) => chooseAircraft(s, vehicle));
   };
 
+  if (historyOpen) return <History entries={view.entries} now={now} active={props.active} onClose={() => setHistoryOpen(false)} />;
+
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <Page>
       {unreadable && <Notice text="The stored checklist could not be read, so the app started blank. Saved entries are not affected." />}
       <Corners>
         <Words gold>Flight</Words>
@@ -47,21 +46,14 @@ export function Setup({ session, view, now, ask }: TabProps) {
         <Profiles
           session={session}
           state={state}
-          onChoose={({ code }) => startOver('Clear and switch', (s) => chooseAircraft(s, custom, code))}
+          onChoose={({ code }) => startOver(props, 'Clear and switch', (s) => chooseAircraft(s, custom, code))}
         />
       )}
-      {chosen && <Button label="New flight" onPress={() => startOver('Clear and start new flight', newFlight)} />}
-      <View style={styles.sync}>
-        <Words>Log Sheet: not connected</Words>
-        <Words>{waitingWords(waiting)}</Words>
-      </View>
-    </ScrollView>
+      {chosen && <Button label="New flight" onPress={() => startOver(props, 'Clear and start new flight', newFlight)} />}
+      <LogSheet {...props} />
+      <Button label="History" onPress={() => setHistoryOpen(true)} />
+    </Page>
   );
-}
-
-function waitingWords(count: number): string {
-  if (count === 0) return 'Nothing waiting to sync';
-  return count === 1 ? '1 entry waiting to sync' : `${count} entries waiting to sync`;
 }
 
 interface ProfilesProps {
@@ -122,8 +114,6 @@ function Profiles({ session, state, onChoose }: ProfilesProps) {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, gap: 12 },
   profiles: { gap: 10, paddingLeft: 12 },
   profile: { flexDirection: 'row', gap: 10 },
-  sync: { marginTop: 8, gap: 4 },
 });

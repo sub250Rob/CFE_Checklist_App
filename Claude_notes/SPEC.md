@@ -19,6 +19,7 @@ Platforms (decided Dec 20): Expo (React Native) + TypeScript, one codebase for i
 ## 3. Look
 - Three tones only: navy background, cream text, gold accents. Matches Rob's business card.
 - Mono type, faint grid, gold corner brackets, dashed gold flight path, line-art drone icons.
+- One exception (Rob, Dec 22): a brief red flash around the first missing row when a Save is refused. Red is used nowhere else.
 - Checked rows fill gold. Disabled controls use reduced opacity, not a fourth colour.
 
 ## 4. Navigation
@@ -239,10 +240,11 @@ Decided (Rob, Dec 22):
 - D25 Waiting entries whose Log Sheet can't be used are named as stuck, and a button sends them to the current Log Sheet after the pilot confirms. The app never moves them by itself.
 - D26 Times in the Log Sheet are text like `2026-12-22T14:05:09TZ-8:00`: local time, then TZ and the offset, with no leading zero on the offset's hour.
 - D27 Payload Reset asks first once the soak has started.
+- D28 A read-only History page lists every flight on the phone, newest first, with its entries. It opens from a button on Setup, not a sixth tab.
+- D29 One exception to the three tones: when a Save is refused, the first missing row gets a brief red flash around its border. The list scrolls so that row sits about an inch below the top.
 
 Open, needed by the build step named:
 - O10 (step 8) Reinstalling the app on a day already flown starts that day's numbers at 01 again. Decide in step 8 whether to read the used IDs from the Sheet.
-- O15 (step 7, part 2) A History page with every entry on the phone, read-only? Rob likes the idea (Dec 22); he still has to confirm it, and where it opens. Suggested: a History button on Setup, not a sixth tab.
 
 Open, doesn't block the build:
 - Q9 and Q10 The GPS-loss row reminds the pilot to check the setting. Whether each aircraft meets the permit's "loiter on GPS loss" is for Rob to confirm; the M300 is expected to switch to ATTI.

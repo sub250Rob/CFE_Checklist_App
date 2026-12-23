@@ -2,7 +2,10 @@ import { save } from '../core/appState';
 import type { AppState, LogTab, SaveResult, Timestamp, Vehicles } from '../core/types';
 import type { Notifier } from '../notifications/soakAlert';
 import { updateSoakAlert } from '../notifications/soakAlert';
-import type { Store, StoredEntry } from '../storage/store';
+import type { Sheet, Store, StoredEntry } from '../storage/store';
+import type { SheetsClient } from '../sync/sheetsClient';
+import type { Attention, SyncerParts } from '../sync/syncer';
+import { createSyncer } from '../sync/syncer';
 
 export interface Services {
   store: Store;
@@ -11,6 +14,10 @@ export interface Services {
   now: () => Timestamp;
   /** A new UUID for each entry. */
   newId: () => string;
+  client: SheetsClient;
+  setTimer: SyncerParts['setTimer'];
+  /** The connected Log Sheet. Null until build step 8 can connect one. */
+  sheet: Sheet | null;
 }
 
 /** What the screens show. */
@@ -22,6 +29,8 @@ export interface View {
   problem: string | null;
   /** True when the stored checklist couldn't be read, so the app started blank. */
   unreadable: boolean;
+  /** Log Sheets that can't take their entries until the pilot does something. */
+  attention: Attention[];
 }
 
 export type SaveOutcome = { ok: true } | Extract<SaveResult, { ok: false }> | { ok: false; reason: 'not_stored' };
@@ -30,15 +39,19 @@ const NOT_SET = 'The soak is running, but its alert could not be set. Watch the 
 const NOT_CANCELLED = 'The soak alert could not be cancelled, so it may still sound.';
 
 function notStored(error: unknown): string {
-  return `The phone couldn't store that, so it isn't saved. (${error instanceof Error ? error.message : String(error)})`;
+  return `The phone couldn't store that, so it isn't saved. (${wordsOf(error)})`;
+}
+
+function wordsOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export type Session = ReturnType<typeof createSession>;
 
 /** The running app: every change goes through here, is stored, and only then shown. */
-export function createSession({ store, vehicles, notifier, now, newId }: Services) {
+export function createSession({ store, vehicles, notifier, now, newId, client, setTimer, sheet }: Services) {
   const { state, unreadable } = store.load();
-  let view: View = { state, entries: store.entries(), problem: null, unreadable };
+  let view: View = { state, entries: store.entries(), problem: null, unreadable, attention: [] };
   const listeners = new Set<() => void>();
 
   const show = (changes: Partial<View>) => {
@@ -46,9 +59,27 @@ export function createSession({ store, vehicles, notifier, now, newId }: Service
     listeners.forEach((listener) => listener());
   };
 
+  const syncer = createSyncer({
+    store,
+    client,
+    now,
+    setTimer,
+    onChange() {
+      const waiting = new Set(store.waiting().map((stored) => stored.entry.entryId));
+      const entries = view.entries.map((stored) =>
+        stored.syncedAt === null && !waiting.has(stored.entry.entryId) ? { ...stored, syncedAt: now() } : stored,
+      );
+      show({ entries, attention: syncer.status().attention });
+    },
+  });
+
+  const sync = () =>
+    syncer.sync().catch((error: unknown) => show({ problem: `Sync stopped. The entries are still on the phone. (${wordsOf(error)})` }));
+
   return {
     vehicles,
     now,
+    sheet,
     view: () => view,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -72,17 +103,34 @@ export function createSession({ store, vehicles, notifier, now, newId }: Service
       return true;
     },
 
+    /** Sends what is waiting. */
+    sync,
+
+    /** Gives a stuck Log Sheet's waiting entries to the connected one, and sends them. */
+    sendToCurrent(from: Sheet): void {
+      if (sheet === null) return;
+      try {
+        store.moveWaiting(from, sheet);
+      } catch (error) {
+        show({ problem: notStored(error) });
+        return;
+      }
+      show({ entries: store.entries(), problem: null });
+      void sync();
+    },
+
     save(tab: LogTab): SaveOutcome {
       const result = save(view.state, tab, newId(), now());
       if (!result.ok) return result;
       const { state: next, entry } = result;
       try {
-        store.saveEntry(next, entry, null);
+        store.saveEntry(next, entry, sheet);
       } catch (error) {
         show({ problem: notStored(error) });
         return { ok: false, reason: 'not_stored' };
       }
-      show({ state: next, entries: [...view.entries, { entry, sheet: null, syncedAt: null, sentAt: null }], problem: null });
+      show({ state: next, entries: [...view.entries, { entry, sheet, syncedAt: null, sentAt: null }], problem: null });
+      void sync();
       return { ok: true };
     },
   };

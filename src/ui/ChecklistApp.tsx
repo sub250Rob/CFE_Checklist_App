@@ -11,10 +11,11 @@ import { ConfirmBox } from './parts/ConfirmBox';
 import { Notice } from './parts/Notice';
 import { Words } from './parts/Words';
 import type { Session, View as SessionView } from './session';
+import { Fly } from './tabs/Fly';
 import { LogTabScreen } from './tabs/LogTabScreen';
 import { Payload } from './tabs/Payload';
 import { Setup } from './tabs/Setup';
-import { DIMMED, GOLD, NAVY, TAP_HEIGHT } from './theme';
+import { GOLD, NAVY, TAP_HEIGHT } from './theme';
 
 type TabName = 'setup' | ChecklistTab;
 
@@ -63,11 +64,11 @@ export function ChecklistApp({ session }: { session: Session }) {
 
   const props: TabProps = { session, view, now, ask: setQuestion };
   const screens: Record<TabName, React.ReactNode> = {
-    setup: <Setup {...props} />,
+    setup: <Setup {...props} active={current === 'setup'} />,
     payload: <Payload {...props} />,
     pre: <LogTabScreen {...props} tab="pre" />,
-    fly: <Words style={styles.empty}>Fly comes in part 2.</Words>,
-    post: <Words style={styles.empty}>Post-flight comes in part 2.</Words>,
+    fly: <Fly {...props} />,
+    post: <LogTabScreen {...props} tab="post" />,
   };
 
   return (
@@ -110,7 +111,6 @@ const styles = StyleSheet.create({
   app: { flex: 1, backgroundColor: NAVY },
   shown: { flex: 1 },
   hidden: { display: 'none' },
-  empty: { padding: 20, opacity: DIMMED },
   bar: { flexDirection: 'row', borderTopWidth: 1, borderColor: GOLD },
   tab: { flex: 1, minHeight: TAP_HEIGHT, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   tabChosen: { borderTopWidth: 3, borderColor: GOLD },

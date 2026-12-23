@@ -246,7 +246,7 @@ function sameRecord<T>(a: Readonly<Record<string, T>>, b: Readonly<Record<string
 }
 
 /** What Pre-flight says now, or what it said when saved if it has been cleared since. */
-function plannedTime({ tabs, logged }: Checklist): number | null {
+export function plannedTime({ tabs, logged }: Checklist): number | null {
   const minutes = tabs.pre.plannedMinutes ?? logged.pre?.plannedMinutes ?? null;
   return isWholeMinutes(minutes) ? minutes : null;
 }

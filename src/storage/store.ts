@@ -142,6 +142,14 @@ export function openStore(db: Db, vehicles: Vehicles) {
       db.run('UPDATE entries SET synced_at = ? WHERE entry_id = ?', [at, entryId]);
     },
 
+    /** Gives the waiting entries of one Sheet to another. */
+    moveWaiting(from: Sheet, to: Sheet): void {
+      db.run(
+        'UPDATE entries SET account = ?, sheet_id = ?, sent_at = NULL WHERE synced_at IS NULL AND account = ? AND sheet_id = ?',
+        [to.account, to.sheetId, from.account, from.sheetId],
+      );
+    },
+
     /** Gives this Sheet to the entries saved before any was connected. */
     connectSheet({ account, sheetId }: Sheet): void {
       db.run('UPDATE entries SET account = ?, sheet_id = ? WHERE account IS NULL', [account, sheetId]);

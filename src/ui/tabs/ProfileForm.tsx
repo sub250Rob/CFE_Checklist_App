@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { suggestCode } from '../../core/profiles';
 import type { BuildProfile, GearKey } from '../../core/types';
 import { Button } from '../parts/Button';
 import { Field } from '../parts/Field';
 import { Notice } from '../parts/Notice';
-import { Mark } from '../parts/Row';
+import { Toggle } from '../parts/Toggle';
 import { Words } from '../parts/Words';
-import { GOLD, TAP_HEIGHT } from '../theme';
+import { GOLD } from '../theme';
 
 const GEAR_NAMES: Partial<Record<GearKey, string>> = {
   rfd: 'RFD link',
@@ -53,23 +53,14 @@ export function ProfileForm({ existing, gear, onSave, onCancel }: Props) {
         autoCorrect={false}
         maxLength={4}
       />
-      {gear.map((key) => {
-        const on = fitted[key] === true;
-        const label = GEAR_NAMES[key] ?? key;
-        return (
-          <Pressable
-            key={key}
-            accessibilityRole="switch"
-            accessibilityLabel={label}
-            accessibilityState={{ checked: on }}
-            onPress={() => setFitted({ ...fitted, [key]: !on })}
-            style={styles.toggle}
-          >
-            <Mark checked={on} />
-            <Words>{label}</Words>
-          </Pressable>
-        );
-      })}
+      {gear.map((key) => (
+        <Toggle
+          key={key}
+          label={GEAR_NAMES[key] ?? key}
+          on={fitted[key] === true}
+          onChange={(on) => setFitted({ ...fitted, [key]: on })}
+        />
+      ))}
       {problem !== null && <Notice text={problem} />}
       <View style={styles.buttons}>
         <Button label="Save profile" filled onPress={() => setProblem(onSave({ name: name.trim(), code, gear: fitted }))} />
@@ -81,6 +72,5 @@ export function ProfileForm({ existing, gear, onSave, onCancel }: Props) {
 
 const styles = StyleSheet.create({
   form: { gap: 8, borderWidth: 1, borderColor: GOLD, padding: 12 },
-  toggle: { minHeight: TAP_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: 12 },
   buttons: { flexDirection: 'row', gap: 12 },
 });

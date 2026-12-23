@@ -54,7 +54,7 @@ function yesNo(checked: boolean): Cell {
 }
 
 /** Minutes in the air, to one decimal. */
-function minutesFlown(times: FlightTimes | null): Cell {
+export function minutesFlown(times: FlightTimes | null): number | null {
   if (!times || times.takeoffAt === null || times.landingAt === null) return null;
   return Math.round((times.landingAt - times.takeoffAt) / (MINUTE / 10)) / 10;
 }

@@ -11,6 +11,8 @@ export interface SyncerParts {
   now: () => Timestamp;
   /** Calls `run` after `ms`. Returns a function that cancels it. */
   setTimer: (run: () => void, ms: number) => () => void;
+  /** Called when an entry has synced, and at the end of every run. */
+  onChange: () => void;
 }
 
 /** A Sheet that needs the pilot to do something before its entries can go. */
@@ -97,7 +99,7 @@ function cellsFor(log: LogContents, entry: Entry): { inspection: Cell[]; items: 
 export type Syncer = ReturnType<typeof createSyncer>;
 
 /** Sends waiting entries to their Sheets, in order and without duplicates. */
-export function createSyncer({ store, client, now, setTimer }: SyncerParts) {
+export function createSyncer({ store, client, now, setTimer, onChange }: SyncerParts) {
   const troubles = new Map<string, Trouble>();
   let cancelTimer = () => {};
   let running: Promise<void> | null = null;
@@ -118,6 +120,7 @@ export function createSyncer({ store, client, now, setTimer }: SyncerParts) {
         await sendAll(tryEverything);
       } while (asked);
       scheduleNext();
+      onChange();
     } finally {
       running = null;
     }
@@ -164,6 +167,7 @@ export function createSyncer({ store, client, now, setTimer }: SyncerParts) {
     for (const entry of entries) {
       if (!alreadyThere.has(entry.entryId)) await append(sheet, log, entry);
       store.markSynced(entry.entryId, now());
+      onChange();
     }
   }
 

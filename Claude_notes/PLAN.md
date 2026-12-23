@@ -1,6 +1,6 @@
 # PLAN: build step 7, the screens
 
-Status: part 1 approved by Rob and built Dec 22, 2026; his iPhone check is still to do. Part 2 waits for that and for question 2. Question 1 is answered: ask first (D27). Question 2 is open: Rob likes a History page and is deciding on it before part 2. The drawings (drone icons, grid, flight path) and `react-native-svg` move to step 8.
+Status: part 1 approved by Rob and built Dec 22, 2026; he checked it on his iPhone and asked for four changes (keyboard covering low fields, missing row an inch lower, a red flash on it, larger note buttons). Part 2 is built too, and his iPhone check of it is still to do. Question 2 is answered: a read-only History page, opened from Setup (D28). Question 1 is answered: ask first (D27). Question 2 is open: Rob likes a History page and is deciding on it before part 2. The drawings (drone icons, grid, flight path) and `react-native-svg` move to step 8.
 Spec: SPEC.md sections 3, 4, 5 to 8, 10, 11 and 14 (step 7). Steps 1 to 6 are built.
 
 ## What this step delivers
@@ -95,6 +95,7 @@ The first is made outside Expo, but Expo recommends and version-matches it. All 
 | `src/ui/session.ts` | Runs each tap through core, stores it and updates the soak alert. Part 2 adds the sync |
 | `src/ui/ChecklistApp.tsx` | The tab bar, badges and the current tab |
 | `src/ui/tabs/` | One file per tab, plus the build profile form |
+| `src/ui/parts/Page.tsx` | The scrolling page every tab uses; keeps the field being typed in above the keyboard |
 | `src/ui/parts/` | Row, buttons, warning, confirm box, icons and frame |
 | `src/ui/__tests__/` | One test file per tab, plus one for the whole flow |
 | `src/storage/store.ts` | Gains `moveWaiting(from, to)` and the entries for one flight |

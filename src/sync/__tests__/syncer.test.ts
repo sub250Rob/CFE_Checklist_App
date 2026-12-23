@@ -26,11 +26,12 @@ let store: Store;
 let clock: ReturnType<typeof fakeClock>;
 let google: ReturnType<typeof fakeSheets>;
 let syncer: Syncer;
+const onChange = jest.fn();
 
 const startApp = () => {
   db = openNodeDb(join(folder, 'test.db'));
   store = openStore(db, parseVehicles(fixture));
-  syncer = createSyncer({ store, client: google.client, now: clock.now, setTimer: clock.setTimer });
+  syncer = createSyncer({ store, client: google.client, now: clock.now, setTimer: clock.setTimer, onChange });
 };
 const restartApp = () => {
   clock.dropTimers();
@@ -346,5 +347,42 @@ describe('asking again', () => {
     google.calls.length = 0;
     await clock.advance(10 * SECOND);
     expect(google.calls).toEqual(['read sheet-personal', 'append sheet-personal']);
+  });
+});
+
+describe('telling the screens', () => {
+  /** How many were waiting each time the screens were told. */
+  const heard = () => {
+    const seen: number[] = [];
+    onChange.mockImplementation(() => seen.push(store.waiting().length));
+    return seen;
+  };
+  afterEach(() => onChange.mockReset());
+
+  test('after each entry, so a long queue counts down', async () => {
+    const seen = heard();
+    saved('A');
+    saved('B');
+    await syncer.sync();
+    expect(seen.slice(0, 2)).toEqual([1, 0]);
+  });
+
+  test('when a run ends in trouble, with the trouble already in the status', async () => {
+    google.refuseSignIn('lab');
+    saved('A');
+    let attention = 0;
+    onChange.mockImplementation(() => (attention = syncer.status().attention.length));
+    await syncer.sync();
+    expect(attention).toBe(1);
+  });
+
+  test('on a retry too', async () => {
+    google.setOnline(false);
+    saved('A');
+    await syncer.sync();
+    google.setOnline(true);
+    const seen = heard();
+    await clock.advance(10 * SECOND);
+    expect(seen).toContain(0);
   });
 });

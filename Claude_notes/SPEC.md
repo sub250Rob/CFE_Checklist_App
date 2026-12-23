@@ -25,7 +25,7 @@ Platforms (decided Dec 20): Expo (React Native) + TypeScript, one codebase for i
 - Tab bar, in order: Setup, Payload, Pre-flight, Fly, Post-flight.
 - Each tab is a list of tappable checkbox rows grouped under headers, with a done count badge (for example 12/16).
 - Every tab except Setup has Reset, which clears that tab's selections. Setup has none (Rob, Dec 22): the vehicle decides the rows on every other tab, so New flight and switching vehicle (section 5) do that job, with a warning.
-- Payload Reset also clears the soak countdown. Fly Reset also clears the flight timer. Post-flight Reset also turns off Flying again.
+- Payload Reset also clears the soak countdown, and asks first once the soak has started (Rob, Dec 22). Fly Reset also clears the flight timer. Post-flight Reset also turns off Flying again.
 - Pre-flight and Post-flight are log tabs. They have Save. Their Reset is locked until the current entry is saved on the phone.
 
 Acceptance criteria
@@ -162,7 +162,7 @@ Acceptance criteria
 10.2 Save: allowed when every visible item is checked, or every unchecked item has a note. Payload rows are exempt (section 6). Save stores the entry on the phone at once. Changing something and saving again makes a new entry with its own entry_id and the same flight ID; the latest saved_at is the current one, and earlier rows stay as history (Rob, Dec 22). Save does nothing if nothing has changed since the last Save.
 10.3 Sync: when online and open (Rob, Dec 22), the app appends saved entries to a Google Sheet. Synced entries get a gold mark; the tab shows a count still waiting. Failed syncs retry with backoff (10 seconds, doubling to 5 minutes) and never block the checklist. After a lost reply, that Sheet waits 3 minutes, because Google may still write the rows. A refused sign-in, or a missing tab or header, is reported and not retried on a timer.
 10.4 No duplicates: each entry has a UUID `entry_id`. Before appending, the app reads the Sheet's entry_id column and skips IDs already present. This matters because the append call can succeed on Google's side while the phone loses the reply, and a blind retry would add the row twice.
-10.5 Sheet layout. Columns are found by header name, so the pilot can add or move columns. The headers are the names below, with `unchecked_items` and `general_notes` for the two written out in words. Times are text with the offset, `actual_min` has one decimal, lens_clean and sd_installed are yes or no.
+10.5 Sheet layout. Columns are found by header name, so the pilot can add or move columns. The headers are the names below, with `unchecked_items` and `general_notes` for the two written out in words. Times are text like `2026-12-22T14:05:09TZ-8:00` (D26), `actual_min` has one decimal, lens_clean and sd_installed are yes or no.
 - Inspections tab, one row per Save: entry_id, flight_id, saved_at (local time with offset), aircraft, build_profile, phase (pre or post), checked, total (both without the Payload rows; Rob, Dec 22), unchecked items with notes, general notes, lens_clean, sd_installed, soak_start_at, soak_end_at, calibrated_at (Pre rows only), planned_min, actual_min, takeoff_at, landing_at.
 - Items tab, one row per visible item: entry_id, flight_id, item_id, group, label, status (checked or unchecked), note. Payload checks appear here under group Payload, for Pre rows only.
 
@@ -184,6 +184,7 @@ Acceptance criteria
 - Switching account or Sheet never moves or drops entries already waiting to sync: each queued entry keeps the account and Sheet it was saved under.
 - If UCSC's Google admin blocks the app, sign-in fails with a clear message and the personal account still works.
 - Entries saved before any Sheet is connected wait, and go to the first Sheet connected (Rob, Dec 22).
+- If a Sheet is deleted or closed to the account, its waiting entries are shown as stuck, and the pilot can send them to the current Sheet after confirming (Rob, Dec 22).
 - First use of an account: create a new Sheet with the two tabs and headers, or reconnect to one the app made earlier (after a reinstall or on a new phone).
 
 Acceptance criteria
@@ -191,6 +192,7 @@ Acceptance criteria
 - AC-11.2 A refused sign-in (for example blocked by the UCSC admin) shows an error and leaves the other account usable.
 - AC-11.3 On a fresh install, signing in to an account that already has an app-made Sheet offers that Sheet, and choosing it adds new rows to it without changing the old ones.
 - AC-11.4 Entries saved with no Sheet connected go to the first Sheet connected; entries that already have a Sheet keep it.
+- AC-11.5 Entries waiting for an unusable Sheet are shown as stuck. Confirming the button sends them, in order, to the current Sheet; cancelling changes nothing, and entries already synced stay as they were.
 
 ## 12. Non-functional
 - Works fully offline except sync.
@@ -234,10 +236,13 @@ Decided (Rob, Dec 22):
 - D22 Entries stay on the phone after syncing; v1 has no delete. If the stored checklist can't be read, the app starts blank, says so and keeps the bad copy.
 - D23 On a Pre row in the Sheet, `checked` and `total` count the Pre-flight rows only, since Payload has its own columns.
 - D24 The app syncs only while it is open: on opening or returning to it, after each Save, and when the network returns.
+- D25 Waiting entries whose Log Sheet can't be used are named as stuck, and a button sends them to the current Log Sheet after the pilot confirms. The app never moves them by itself.
+- D26 Times in the Log Sheet are text like `2026-12-22T14:05:09TZ-8:00`: local time, then TZ and the offset, with no leading zero on the offset's hour.
+- D27 Payload Reset asks first once the soak has started.
 
 Open, needed by the build step named:
 - O10 (step 8) Reinstalling the app on a day already flown starts that day's numbers at 01 again. Decide in step 8 whether to read the used IDs from the Sheet.
-- O12 (step 6) What happens to waiting entries whose Sheet is deleted or unreachable? Suggested: say which are stuck and let the user send them to the current Sheet after confirming.
+- O15 (step 7, part 2) A History page with every entry on the phone, read-only? Rob likes the idea (Dec 22); he still has to confirm it, and where it opens. Suggested: a History button on Setup, not a sixth tab.
 
 Open, doesn't block the build:
 - Q9 and Q10 The GPS-loss row reminds the pilot to check the setting. Whether each aircraft meets the permit's "loiter on GPS loss" is for Rob to confirm; the M300 is expected to switch to ATTI.
@@ -250,7 +255,7 @@ Open, doesn't block the build:
 4. Flight ID, profile codes, New flight and vehicle switch (AC-5.3 to 5.10, 5.12, 5.13, 6.7, 8.7, 8.10).
 5. Local storage and outbox (stored half of AC-10.2, 10.4 and 11.1; AC-10.8, 11.4; restart halves of AC-5.2, 5.3, 6.3 and 8.1).
 6. Sheet row builder and Sheets sync with fake client (AC-10.2 to 10.5; the sending half of 11.1 and 11.2; the Sheet columns for AC-6.5, 6.6 and 8.3).
-7. UI tabs and theme, component tests for the tab flow.
-8. Google sign-in and real Sheet (AC-11.3; the sign-in half of 11.1 and 11.2), tested by hand on the phone. Needs a development build; Google sign-in doesn't run in Expo Go.
+7. UI tabs and theme, component tests for the tab flow (AC-11.5 and the on-screen half of sections 4 to 8 and 10).
+8. The drawings from section 3 (drone icons, faint grid, dashed flight path; moved here by Rob, Dec 22). Google sign-in and real Sheet (AC-11.3; the sign-in half of 11.1 and 11.2), tested by hand on the phone. Needs a development build; Google sign-in doesn't run in Expo Go.
 9. E2E flow on an Android emulator, then the iOS simulator on a Mac.
 10. Builds: Android APK for direct install; iPhone build for Rob's phone under the paid Apple Developer Program, with TestFlight if other iPhones need it.

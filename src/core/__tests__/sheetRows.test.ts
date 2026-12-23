@@ -49,7 +49,7 @@ test('D23: a Pre-flight entry gives one Inspections row, with counts that leave 
   expect(sheetRows(pre).inspection).toEqual({
     entry_id: 'entry-1',
     flight_id: 'HEXV-261222-01',
-    saved_at: '2026-12-22T09:30:05-08:00',
+    saved_at: '2026-12-22T09:30:05TZ-8:00',
     aircraft: 'Custom multirotor',
     build_profile: 'Hex v2',
     phase: 'pre',
@@ -59,9 +59,9 @@ test('D23: a Pre-flight entry gives one Inspections row, with counts that leave 
     general_notes: 'windy',
     lens_clean: 'yes',
     sd_installed: 'no',
-    soak_start_at: '2026-12-22T09:00:00-08:00',
-    soak_end_at: '2026-12-22T09:10:00-08:00',
-    calibrated_at: '2026-12-22T09:12:30-08:00',
+    soak_start_at: '2026-12-22T09:00:00TZ-8:00',
+    soak_end_at: '2026-12-22T09:10:00TZ-8:00',
+    calibrated_at: '2026-12-22T09:12:30TZ-8:00',
     planned_min: 25,
     actual_min: null,
     takeoff_at: null,
@@ -83,8 +83,8 @@ test('AC-6.6 and AC-8.3: a Post-flight entry has flight times and nothing from P
     calibrated_at: null,
     planned_min: 25,
     actual_min: 24.6,
-    takeoff_at: '2026-12-22T10:00:00-08:00',
-    landing_at: '2026-12-22T10:24:34-08:00',
+    takeoff_at: '2026-12-22T10:00:00TZ-8:00',
+    landing_at: '2026-12-22T10:24:34TZ-8:00',
   });
 });
 
@@ -100,13 +100,18 @@ describe('times carry the offset of the phone', () => {
   afterEach(() => jest.restoreAllMocks());
 
   test('in summer, and across midnight', () => {
-    expect(savedAt('2026-07-04T17:30:05Z')).toBe('2026-07-04T10:30:05-07:00');
-    expect(savedAt('2026-12-23T01:00:00Z')).toBe('2026-12-22T17:00:00-08:00');
+    expect(savedAt('2026-07-04T17:30:05Z')).toBe('2026-07-04T10:30:05TZ-7:00');
+    expect(savedAt('2026-12-23T01:00:00Z')).toBe('2026-12-22T17:00:00TZ-8:00');
+  });
+
+  test('west of Greenwich, with a two-digit hour', () => {
+    jest.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(600);
+    expect(savedAt('2026-12-22T17:30:05Z')).toBe('2026-12-22T07:30:05TZ-10:00');
   });
 
   test('east of Greenwich, with a half hour', () => {
     jest.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-330);
-    expect(savedAt('2026-12-22T17:30:05Z')).toBe('2026-12-22T23:00:05+05:30');
+    expect(savedAt('2026-12-22T17:30:05Z')).toBe('2026-12-22T23:00:05TZ+5:30');
   });
 });
 
@@ -163,7 +168,7 @@ test('AC-6.5: a real E400 Save during the soak leaves the soak end and calibrati
     total: 24,
     lens_clean: 'yes',
     sd_installed: 'no',
-    soak_start_at: '2026-12-22T09:00:00-08:00',
+    soak_start_at: '2026-12-22T09:00:00TZ-8:00',
     soak_end_at: null,
     calibrated_at: null,
   });

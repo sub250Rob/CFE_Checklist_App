@@ -1,115 +1,146 @@
-# PLAN: build step 6, Sheet rows and sync
+# PLAN: build step 7, the screens
 
-Status: approved by Rob and built Dec 22, 2026. Question 2 is answered as suggested (D24). Question 1 is still open, so `store.moveWaiting` (test 19) is left out until Rob chooses.
-Spec: SPEC.md sections 10, 11 and 14 (step 6). Steps 1 to 5 are built. Rob's iPhone check of step 5 passed.
+Status: part 1 approved by Rob and built Dec 22, 2026; his iPhone check is still to do. Part 2 waits for that and for question 2. Question 1 is answered: ask first (D27). Question 2 is open: Rob likes a History page and is deciding on it before part 2. The drawings (drone icons, grid, flight path) and `react-native-svg` move to step 8.
+Spec: SPEC.md sections 3, 4, 5 to 8, 10, 11 and 14 (step 7). Steps 1 to 6 are built.
 
 ## What this step delivers
-- Each saved entry is turned into its Google Sheet rows: one on the Inspections tab, and one per checklist row on the Items tab.
-- Waiting entries are sent in order, without duplicates, and retried when something fails.
-- All of it runs against a stand-in for Google. Nothing contacts Google until step 8.
+The real app: five tabs in navy, cream and gold, replacing the temporary check page. All the rules are already built and tested; this step puts them on screen.
 
-Already answered (Rob, Dec 22; now D23): on a Pre row, `checked` and `total` count the Pre-flight rows only, because Payload has its own columns.
+It is built in two parts, so you can try the first on your iPhone before the second is built on top of it:
+- **Part 1:** the look, the tab bar, Setup, Payload and Pre-flight, with Save.
+- **Part 2:** Fly, Post-flight, the sync marks and the button for stuck entries.
+
+Already answered (Rob, Dec 22): stuck entries get a button that sends them to the current Log Sheet after confirming (D25), and times look like `2026-12-22T14:05:09TZ-8:00` (D26, already built).
 
 ## Questions for Rob
-1. **Entries whose Sheet is gone (O12).** An entry keeps the Sheet it was saved under. If you delete that Sheet, or lose access to its account, its waiting entries can never be sent.
-   - Suggested: the app says which entries are stuck and lets you send them to the Sheet you're using now, after you confirm. It never moves them by itself. This adds one storage function now and a button in step 7.
-   - Alternative: they wait forever. They stay on the phone, but never reach a Sheet.
-2. **Syncing while the app is closed (O13).** iPhone and Android decide for themselves when a closed app may run, so it could be hours, or never.
-   - Suggested: sync only while the app is open: when you open or return to it, after each Save, and when the network comes back. If you leave the beach with entries waiting, they go the next time you open the app with signal.
-   - Alternative: also ask the phone for background time. It adds a library and more testing on phones, and still can't promise when it runs.
+1. **Should Payload Reset ask first? (O14)** It erases the soak and the calibration, and a new soak takes 10 minutes. The spec doesn't ask for a confirmation there.
+   - Suggested: ask first once the soak has started. With only lens and SD card checked, it resets at once.
+   - Alternative: never ask. One tap less, but a stray tap with gloves costs you the soak and the calibration.
+2. **Which saved entries does the app show? (O15)** The spec asks for a gold mark on synced entries, but not where they're listed.
+   - Suggested: Pre-flight and Post-flight each list the entries saved for the current flight, with the time and a gold mark once synced. Setup shows how many are waiting in total. Older flights are in the Log Sheet.
+   - Alternative: also add a History screen with every entry on the phone. Useful with no signal, but it's one more screen to build and test.
 
 The rest of this plan uses the suggested answers.
 
-## Acceptance criteria covered
-| Criterion | In this step |
-| --- | --- |
-| AC-6.5, 6.6, 8.3 Payload and flight times | The Sheet columns; finishes these |
-| AC-10.2 An entry saved offline syncs when the network returns | Full, while the app is open (question 2) |
-| AC-10.3 A lost reply followed by a retry leaves one set of rows | Full |
-| AC-10.4 Entries arrive in order A, B, C | Full |
-| AC-10.5 Relabelling an item changes only new rows | Full |
-| AC-11.1 Queued entries go to the Sheet they were saved under | The sending half; signing in is step 8 |
-| AC-11.2 One account's refused sign-in leaves the other working | The sending half; the sign-in message is step 8 |
+## The screens
+```
+ SETUP                          PRE-FLIGHT
++-----------------------------+ +-----------------------------+
+| E400-261222-02              | | E400-261222-02        12/24 |
+| [ M300   ] [ Striver Mini ] | | ! Payload not finished      |
+| [ E400 # ] [ Custom       ] | | AIRFRAME                    |
+|                             | | [#] Props: no damage   note |
+| Build profile (Custom only) | | [ ] Motors: no damage  note |
+|  Hex v2  HEXV    edit  +new | |     "nick on motor 3"       |
+|                             | | ...                         |
+| [ New flight ]              | | Planned time  [ 25 ] min    |
+|                             | | General notes [          ]  |
+| Log Sheet: not connected    | | [ Save ]          [ Reset ] |
+| 2 entries waiting           | | Saved 14:05  synced *       |
++-----------------------------+ +-----------------------------+
+| Setup Payload Pre  Fly Post | | Setup Payload Pre  Fly Post |
+|       7:42  12/24 0/1  0/4  | |       7:42  12/24 0/1  0/4  |
++-----------------------------+ +-----------------------------+
 
-SPEC.md section 14 put all of AC-11.x here. AC-11.3 (finding an app-made Sheet after a reinstall) moves to step 8, along with creating the Sheet, because both depend on the real sign-in.
+ FLY                            POST-FLIGHT
++-----------------------------+ +-----------------------------+
+| ! Pre-flight not saved      | | E400-261222-02          2/4 |
+|                             | | ( ) Flying again            |
+|           18:24             | | [#] Disarm confirmed   note |
+|        of 25:00 planned     | | [#] Airframe and props ...  |
+| [#] Armed                   | | General notes [          ]  |
+| [ Landed ]        [ Reset ] | | [ Save ]          [ Reset ] |
++-----------------------------+ +-----------------------------+
+```
+Payload has the same layout as Pre-flight, with the countdown on the soak row and no Save.
 
 ## Rules this plan fixes
 The spec leaves these details open. Approving the plan approves them.
 
-What the rows contain
-- **Times are text**, like `2026-12-22T14:05:09-08:00`, in the time zone the phone is in when it syncs. They sort correctly, but Sheets won't treat them as dates in a formula without converting them.
-- **`actual_min` has one decimal** (24.6), and is empty if takeoff or landing is missing. `planned_min` is written as typed.
-- **`lens_clean` and `sd_installed` are yes or no** on Pre rows, and empty on Post rows.
-- **The unchecked-items column** lists each unchecked row with its note, one per line. Unfinished Payload rows aren't in it; they show in their own columns and on the Items tab.
-- **Notes are always plain text**, so one that starts with "=" doesn't become a formula.
+Look
+- **Colours are the ones on the check page:** navy `#0B1F3A`, cream `#F5EDD8`, gold `#C9A24B`. They sit in one file. If your card has exact codes, send them and I'll use those.
+- **Text is never cream on gold**, because that is hard to read. Checked rows are gold with navy text.
+- **The font is each phone's own mono font** (Menlo on iPhone), so there is no font to install.
+- **Rows are at least 56 points tall**, bigger than Apple's 44-point minimum, for gloves. Text grows with the phone's text size setting.
+- **The app draws its own "are you sure" boxes**, because the phone's own are white and blue.
 
-Your own changes to the Sheet
-- **Columns are found by their header name**, so you can add or move columns. If a tab or header the app needs has been renamed or removed, it sends nothing to that Sheet and says what's missing.
-- **A row you delete in the Sheet isn't sent again** once the app has marked it synced.
+Use
+- **The whole row checks and unchecks it.** A separate note button at the right opens a text box under the row.
+- **Save says why it can't save.** With rows missing a check or note, it says how many, outlines them in gold and scrolls to the first. With nothing new to save, it's dimmed.
+- **A failed store is shown at once** and stays until the next change works.
+- **With no aircraft chosen**, the other tabs say to choose one on Setup.
+- **After a landing is logged**, Armed is replaced by a New flight button on Fly (D19).
+- **The Payload badge shows the countdown** while the soak runs, then the count.
+- **The app opens on Setup** each time, with your checks as you left them.
 
-Sending
-- **An entry can't be half-written.** Both tabs' rows go in one request, which Google applies completely or not at all.
-- **Order is kept within each Sheet.** If one entry fails, later ones for that Sheet wait behind it. Other Sheets carry on.
-- **Retries wait longer each time:** 10 seconds, doubling up to 5 minutes. Opening the app, a Save or the network returning tries again at once. A refused sign-in or a problem with the Sheet isn't retried on the timer, because waiting won't fix it.
-- **After a lost reply, that Sheet waits 3 minutes**, whatever else happens, then checks which IDs are there before sending again. Google may still be working on the first request, for up to 3 minutes, and sending sooner could add the entry twice. The time of sending is stored, so closing the app doesn't skip the wait.
+Google
+- **Setup says "Log Sheet: not connected"** until step 8. Entries you save before then wait on the phone, and go to the first Log Sheet you connect (D21). That includes test entries.
+- **The real app starts with its own empty storage**, so what you tapped on the check page doesn't carry over.
+- **The stuck-entries button appears only when another Log Sheet is connected.** You can't see it on your phone until step 8; until then it's tested against the stand-in.
 
-## New library
-`expo-network`, Expo's own package, to notice when the network returns. It works in Expo Go and doesn't ask the user for permission.
+## New libraries
+| Library | For |
+| --- | --- |
+| `react-native-safe-area-context` | Keeps content clear of the notch and the home bar |
+| `expo-crypto` | Makes each entry's unique ID |
+| `@testing-library/react-native` | Tests only: taps and reads the screens like a user |
+
+The first is made outside Expo, but Expo recommends and version-matches it. All work in Expo Go. There is no navigation library: five tabs don't need one.
 
 ## Files
 | File | Holds |
 | --- | --- |
-| `src/core/sheetRows.ts` | Turns an entry into its rows, and lines them up with the Sheet's headers |
-| `src/sync/sheetsClient.ts` | The two things sync needs from Google, and the kinds of failure |
-| `src/sync/testing/fakeSheets.ts` | The stand-in: Sheets in memory that can be told to fail |
-| `src/sync/syncer.ts` | What to send, in what order, and when to retry |
-| `src/sync/triggers.ts` | Starts a sync on open, on return to the app and when the network returns. The only file that uses `expo-network` |
-| `src/storage/store.ts` | Gains the time an entry was last sent, and moving stuck entries |
+| `App.tsx` | Connects the phone's storage, clock, alerts and sync to the screens |
+| `src/ui/theme.ts` | The three colours, text sizes and spacing |
+| `src/ui/session.ts` | Runs each tap through core, stores it and updates the soak alert. Part 2 adds the sync |
+| `src/ui/ChecklistApp.tsx` | The tab bar, badges and the current tab |
+| `src/ui/tabs/` | One file per tab, plus the build profile form |
+| `src/ui/parts/` | Row, buttons, warning, confirm box, icons and frame |
+| `src/ui/__tests__/` | One test file per tab, plus one for the whole flow |
+| `src/storage/store.ts` | Gains `moveWaiting(from, to)` and the entries for one flight |
+| `src/sync/syncer.ts` | Tells the screens when something has synced, including on a retry |
 
-The entries table gets one new column. A phone that already has the step 5 database, such as Rob's test phone, is upgraded in place and keeps its entries.
-
-## Functions
-| Function | Does |
+## Acceptance criteria covered
+| Criterion | In this step |
 | --- | --- |
-| `sheetRows(entry)` | The Inspections row and the Items rows, by column name |
-| `lineUp(headers, row)` | Values in the Sheet's own column order, or which headers are missing |
-| `client.read(sheet)` | Both tabs' headers and the entry IDs already there |
-| `client.append(sheet, inspections, items)` | Adds the rows to both tabs in one request |
-| `syncer.sync()` | Sends what's waiting. A call during a sync doesn't start a second one, but anything saved meanwhile is still sent |
-| `syncer.status()` | For step 7: how many are waiting, and any Sheet that needs attention and why |
-| `store.markSent(entryId, time)` | Just before sending |
-| `store.moveWaiting(from, to)` | Gives a stuck Sheet's waiting entries to another Sheet (question 1) |
+| AC-4.1 to 4.4 Rows, badges, Reset | On screen; the rules are built |
+| AC-5.1, 5.2, 5.7 to 5.11, 5.13 Aircraft, profiles, New flight | On screen, including asking first and messages |
+| AC-6.1 to 6.4, 6.8 to 6.10 Payload | On screen, with countdown, lock and warnings |
+| AC-8.1, 8.2, 8.4 to 8.10 Fly and Post-flight | On screen |
+| AC-10.1, 10.6 to 10.8 Save | On screen, with reasons and failures shown |
+| Section 10.3 Gold marks and waiting count | Full, against the stand-in |
+| AC-11.5 (new) Stuck entries | Full, against the stand-in |
 
 ## Tests to write first
-Rows
-1. A Pre entry gives the exact Inspections row in SPEC.md 10.5, with counts that leave out Payload. (D23)
-2. A Post entry has takeoff, landing, planned and actual minutes, and no Payload values. (AC-6.6, 8.3)
-3. An unfinished soak leaves `soak_end_at` and `calibrated_at` empty. (AC-6.5)
-4. Items has one row per checklist row, with Payload under its own group on Pre entries only.
-5. An entry saved before a relabel keeps its old label, and the item ID is the same before and after. (AC-10.5)
-6. Times carry the right offset in winter and in summer.
-7. Added or moved columns still get the right values; a missing header is named.
+They render the real screens with a real test database, a fake clock, and the stand-in for Google.
 
-Sync, with the stand-in and a fake clock
-8. A, B, C arrive in order and are marked synced. (AC-10.4)
-9. Saved offline, then the network returns: it syncs with no tap. (AC-10.2)
-10. Google writes the rows but the reply is lost: after the retry there is one Inspections row and one set of Items rows. (AC-10.3)
-11. After a lost reply nothing is sent for 3 minutes, even if the app is closed and reopened or the network returns.
-12. A failure before writing is retried at 10, 20, 40 seconds and so on, up to 5 minutes; a success resets the wait.
-13. If B fails, C isn't sent ahead of it.
-14. Two accounts: entries saved under A still go to A's Sheet after switching to B. (AC-11.1)
-15. With A's sign-in refused, B's entries still sync and A's stay waiting. (AC-11.2)
-16. A missing tab or header sends nothing to that Sheet and reports it; other Sheets carry on.
-17. Two syncs started at once send each entry once, and an entry saved during a sync is sent too.
-18. Entries with no Sheet stay waiting and don't hold up others.
+Part 1
+1. Tapping a row checks it, tapping again clears it, and the badge follows. (AC-4.1)
+2. Every tab but Setup has Reset, and Reset leaves the other tabs alone. (AC-4.2, 4.4)
+3. Pre-flight Reset is dimmed with unsaved changes and works right after Save. (AC-4.3)
+4. Each aircraft shows its own rows; Custom asks for a build profile first. (AC-5.1, 5.2)
+5. The profile form fills in the code, offers exactly six toggles, and shows why a code is refused. (AC-5.7, 5.11, 5.13)
+6. New flight and switching ask first with something unsaved. Cancel changes nothing. (AC-5.8, 5.9)
+7. The soak counts down on the row and the badge; Calibrated is locked until zero. (AC-6.1, 6.2)
+8. Payload Reset asks first once the soak has started. (O14)
+9. Save with a row missing says how many and outlines it; a note fixes it. (AC-10.1)
+10. A Save that can't be stored shows a message and no saved entry. (AC-10.8)
+11. Closing and reopening shows everything as it was.
 
-Storage
-19. Moving stuck entries changes only the waiting ones from that Sheet; synced entries stay as they were.
-20. A step 5 database opens with its entries and state intact.
+Part 2
+12. Armed starts the timer; it shows the overrun after the planned time; Landed stops it. (AC-8.1, 8.2, 8.5)
+13. Fly warns while Pre-flight is unsaved, and Armed still works. (AC-8.4)
+14. Unchecking Armed and Fly Reset ask first when the times aren't logged. (AC-8.8)
+15. Missing times warn on Post-flight and still save; a late Landed can be saved again. (AC-8.9)
+16. After a logged landing, Fly offers New flight instead of Armed. (AC-8.10)
+17. Flying again hides the two rows. (AC-8.6)
+18. A saved entry gets its gold mark, and the waiting count drops, when it syncs, including on a retry.
+19. A stuck Sheet is named with its reason and entries. Its button asks first, then moves only the waiting ones and sends them. (AC-11.5)
+20. The whole flow: choose E400, soak, Pre-flight, Save, fly, Post-flight, Save, New flight.
 
 ## Done when
-The tests above pass, breaking the code on purpose is caught by a test, the full suite, `npx tsc --noEmit`, `npx eslint .` and a trial bundle for both phones are clean, and the output has been shown to Rob.
+For each part: its tests pass, breaking the code on purpose is caught by a test, the full suite, `npx tsc --noEmit`, `npx eslint .` and a trial bundle for both phones are clean, and you've tried it on your iPhone in Expo Go.
 
 ## Not in this step
-- **Step 7:** the waiting count, gold marks, messages, and the button for stuck entries.
-- **Step 8:** the real Google connection, signing in, and creating or finding a Sheet. Also check there by hand what happens to a Sheet in Drive's trash: Google might still accept rows, and they would be lost when the trash empties.
+- **Step 8:** the drawings (drone icons, grid, flight path), signing in, creating or finding a Log Sheet, and really sending.
+- **Step 10:** the app's own icon and opening screen. Until then they are Expo's.

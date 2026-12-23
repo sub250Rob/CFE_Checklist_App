@@ -63,13 +63,13 @@ function isPayload(row: Row): boolean {
   return row.id.startsWith('payload.');
 }
 
-/** Local time with its offset, like 2026-12-22T14:05:09-08:00. */
+/** Local time with its offset, like 2026-12-22T14:05:09TZ-8:00. */
 function localTime(at: Timestamp | null | undefined): Cell {
   if (at == null) return null;
   const offset = -new Date(at).getTimezoneOffset();
   const local = new Date(at + offset * MINUTE).toISOString().slice(0, 19);
   const size = Math.abs(offset);
-  return `${local}${offset < 0 ? '-' : '+'}${twoDigits(Math.trunc(size / 60))}:${twoDigits(size % 60)}`;
+  return `${local}TZ${offset < 0 ? '-' : '+'}${Math.trunc(size / 60)}:${twoDigits(size % 60)}`;
 }
 
 function twoDigits(value: number): string {

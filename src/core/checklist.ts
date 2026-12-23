@@ -143,18 +143,26 @@ export function resetTab(checklist: Checklist, tab: ChecklistTab): Checklist {
   return isLogTab(tab) ? { ...cleared, baseline: { ...cleared.baseline, [tab]: BLANK } } : cleared;
 }
 
+/** True for a row that keeps its tab from being saved: no check and no note. */
+export function isUnfinished(row: Row): boolean {
+  return !row.checked && row.note === '';
+}
+
+/** True when a Save would log something the last entry doesn't have. */
+export function hasMoreToSave(checklist: Checklist, tab: LogTab, now: Timestamp): boolean {
+  const moreToLog = tab === 'pre' ? hasUnloggedPayload(checklist, now) : hasUnloggedFlightTimes(checklist);
+  return moreToLog || !sameContent(checklist.tabs[tab], checklist.baseline[tab]);
+}
+
 /** Saves a log tab, or says why it can't be saved. */
 export function saveTab(checklist: Checklist, aircraft: Aircraft, tab: LogTab, stamp: SaveStamp): SaveResult {
   const now = stamp.savedAt;
   const { rows } = tabRows(checklist, aircraft, tab, now);
-  const incomplete = rows.filter((row) => !row.checked && row.note === '');
+  const incomplete = rows.filter(isUnfinished);
   if (incomplete.length > 0) {
     return { ok: false, reason: 'rows_incomplete', rowIds: incomplete.map((row) => row.id) };
   }
-  const moreToLog = tab === 'pre' ? hasUnloggedPayload(checklist, now) : hasUnloggedFlightTimes(checklist);
-  if (sameContent(checklist.tabs[tab], checklist.baseline[tab]) && !moreToLog) {
-    return { ok: false, reason: 'nothing_changed' };
-  }
+  if (!hasMoreToSave(checklist, tab, now)) return { ok: false, reason: 'nothing_changed' };
   const { generalNote, plannedMinutes } = checklist.tabs[tab];
   const payloadRows = tab === 'pre' ? tabRows(checklist, aircraft, 'payload', now).rows : [];
   const saved: Checklist = {

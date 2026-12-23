@@ -2,7 +2,8 @@ import * as core from '../checklist';
 import {
   canReset,
   flightTimer,
-  hasUnloggedTakeoff,
+  hasUnloggedFlightTimes,
+  needsNewFlight,
   newChecklist,
   resetTab,
   saveTab,
@@ -499,19 +500,19 @@ describe('AC-8.3: flight times in entries', () => {
 
 describe('AC-8.8: ask before erasing a takeoff', () => {
   test('until a Post-flight entry has it', () => {
-    expect(hasUnloggedTakeoff(newChecklist())).toBe(false);
+    expect(hasUnloggedFlightTimes(newChecklist())).toBe(false);
     const flying = toggleRow(complete(newChecklist(), 'pre'), 'fly.armed');
-    expect(hasUnloggedTakeoff(flying)).toBe(true);
-    expect(hasUnloggedTakeoff(save(flying, 'pre').checklist)).toBe(true);
+    expect(hasUnloggedFlightTimes(flying)).toBe(true);
+    expect(hasUnloggedFlightTimes(save(flying, 'pre').checklist)).toBe(true);
     const logged = save(complete(flying, 'post'), 'post').checklist;
-    expect(hasUnloggedTakeoff(logged)).toBe(false);
-    expect(hasUnloggedTakeoff(resetTab(logged, 'fly'))).toBe(false);
+    expect(hasUnloggedFlightTimes(logged)).toBe(false);
+    expect(hasUnloggedFlightTimes(resetTab(logged, 'fly'))).toBe(false);
   });
 
   test('again for a new takeoff after the first was logged and cleared', () => {
     const flying = toggleRow(complete(newChecklist(), 'post'), 'fly.armed');
     const cleared = resetTab(save(flying, 'post').checklist, 'fly');
-    expect(hasUnloggedTakeoff(toggleRow(cleared, 'fly.armed', NOW + 5 * MINUTE))).toBe(true);
+    expect(hasUnloggedFlightTimes(toggleRow(cleared, 'fly.armed', NOW + 5 * MINUTE))).toBe(true);
   });
 });
 
@@ -564,4 +565,39 @@ test('AC-6.3 and AC-8.1: both timers are right after being stored and read back 
   const later = NOW + 20 * MINUTE;
   expect(tabRows(reopened, e400, 'payload', later).rows.find((r) => r.id === 'payload.soak')?.checked).toBe(true);
   expect(flightTimer(reopened, later)).toEqual({ elapsedMs: 20 * MINUTE, overrun: true });
+});
+
+test('AC-8.8: a landing tapped after the Post-flight Save also counts as not logged', () => {
+  const flying = toggleRow(complete(newChecklist(), 'post'), 'fly.armed');
+  const late = toggleLanded(save(flying, 'post').checklist, NOW + 20 * MINUTE);
+  expect(hasUnloggedFlightTimes(late)).toBe(true);
+  expect(hasUnloggedFlightTimes(save(late, 'post', 21).checklist)).toBe(false);
+});
+
+describe('AC-8.10: one takeoff per flight', () => {
+  const flown = () => toggleLanded(toggleRow(complete(newChecklist(), 'post'), 'fly.armed'), NOW + 20 * MINUTE);
+
+  test('Armed is refused once a landing is logged and Fly is cleared', () => {
+    const cleared = resetTab(save(flown(), 'post', 21).checklist, 'fly');
+    expect(needsNewFlight(cleared)).toBe(true);
+    expect(toggleRow(cleared, 'fly.armed', NOW + 30 * MINUTE)).toBe(cleared);
+  });
+
+  test('Armed can still be unchecked, and re-armed before a landing is logged', () => {
+    const logged = save(flown(), 'post', 21).checklist;
+    expect(toggleRow(logged, 'fly.armed').flightTimes.takeoffAt).toBeNull();
+    const aborted = resetTab(save(toggleRow(complete(newChecklist(), 'post'), 'fly.armed'), 'post').checklist, 'fly');
+    expect(needsNewFlight(aborted)).toBe(false);
+    expect(toggleRow(aborted, 'fly.armed').flightTimes.takeoffAt).toBe(NOW);
+  });
+});
+
+test('an entry records the aircraft and build profile names', () => {
+  const profile = { name: 'Hex v2', code: 'HEXV', gear: {} };
+  const hex: Aircraft = { vehicle: vehicles.custom, profile };
+  expect(save(complete(newChecklist(), 'post'), 'post').entry).toMatchObject({ aircraft: 'Event 38 E400', buildProfile: null });
+  expect(save(complete(newChecklist(), 'post', hex), 'post', 1, hex).entry).toMatchObject({
+    aircraft: 'Custom multirotor',
+    buildProfile: 'Hex v2',
+  });
 });

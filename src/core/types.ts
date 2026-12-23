@@ -132,6 +132,9 @@ export interface SaveStamp {
 /** The record made by one Save. A Pre-flight entry includes the Payload rows. */
 export interface Entry extends SaveStamp {
   phase: LogTab;
+  /** Names as they were when saved. */
+  aircraft: string;
+  buildProfile: string | null;
   rows: Row[];
   generalNote: string;
   plannedMinutes: number | null;
@@ -152,3 +155,20 @@ export type Warning =
   | 'pre_flight_not_saved'
   | 'flight_times_missing'
   | 'flight_times_not_logged';
+
+/** The aircraft in use. A custom multirotor is also identified by its build profile's code. */
+export interface ChosenAircraft {
+  vehicle: Vehicle;
+  profileCode: string | null;
+}
+
+/** Everything the app remembers. */
+export interface AppState {
+  chosen: ChosenAircraft | null;
+  /** This flight's permanent ID. Null until a Save or Armed uses one up. */
+  flightId: string | null;
+  checklist: Checklist;
+  profiles: readonly BuildProfile[];
+  /** The last flight number used, by aircraft code and day, such as "E400-261222". */
+  lastNumbers: Readonly<Record<string, number>>;
+}

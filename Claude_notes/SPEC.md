@@ -39,15 +39,16 @@ Acceptance criteria
 - The vehicle decides which items appear on every tab (section 9 matrix). Items that don't apply are hidden, not shown disabled.
 - Custom multirotor: on/off toggles for optional gear only (Rob, Dec 22): RFD, ELRS, ADS-B out, RTK, extra payload control, live camera feed. Every other custom row, including flotation, seals and recovery beacon, always shows, so a profile can't hide a safety check. Toggles are saved as a named build profile (for example "Hex v2") so they're set once (Rob, Dec 20).
 - A flight is one takeoff to one landing (Rob, Dec 22). A battery swap starts a new flight with its own ID and entries.
-- Flight ID is created when the vehicle is chosen or New flight is pressed. Pattern (Rob signed off, Dec 20): `AIRCRAFT-YYMMDD-NN`.
+- Each flight gets an ID, shown as soon as the vehicle is chosen or New flight is pressed, and fixed when it is first used. Pattern (Rob signed off, Dec 20): `AIRCRAFT-YYMMDD-NN`.
   - AIRCRAFT: M300, STRV (Striver Mini), E400, or the custom build profile's 4-character code. Codes live in `config/vehicles.json`.
-  - YYMMDD: the phone's local date when the ID is created.
+  - YYMMDD: the phone's local date when the ID is first used, by a Save or by Armed (Rob, Dec 22). Until then the ID shown follows today's date.
   - NN: that aircraft's (or profile's) flight number for the day, two digits from 01; each code counts separately. A number is used up only once an entry is saved or Armed is checked under it; until then it is given out again (Rob, Dec 22), so a mis-tap leaves no gap.
   - Examples: M300-261220-01, STRV-261220-01, E400-261220-02 (second E400 flight that day), HEXV-261220-01 (profile "Hex v2").
   - Profile code: when a build profile is made, the app prefills 4 uppercase letters or digits from its name (first four, spaces and punctuation dropped), the user can edit it, and the app refuses a code already used by another profile or a vehicle, so "Hex v2" and "Hex v3" can't collide.
 - New flight button (Rob, Dec 22): keeps the vehicle, issues the next flight ID, and clears Pre-flight, Fly and Post-flight together. Payload is left alone.
 - Switching vehicle: one flight at a time. It clears Pre-flight, Fly and Post-flight and issues an ID for the new vehicle. Payload is left alone.
-- Both ask for confirmation first if anything is unsaved: a change on Pre-flight or Post-flight since its last Save, or a recorded takeoff that no Post-flight entry carries yet.
+- Both ask for confirmation first if anything is unsaved: a change on Pre-flight or Post-flight since its last Save, or a takeoff or landing time that no Post-flight entry carries yet. Choosing the vehicle already chosen does nothing.
+- Build profiles can be changed later (Rob, Dec 22): name and gear at any time, the code only until it is first used in a flight ID. No deleting in v1. Names must differ, ignoring capitals.
 
 Acceptance criteria
 - AC-5.1 Each vehicle shows exactly the items the matrix gives it.
@@ -61,6 +62,8 @@ Acceptance criteria
 - AC-5.9 With anything unsaved, New flight and switching vehicle ask first; cancelling changes nothing, confirming clears.
 - AC-5.10 Choosing E400, switching to M300 without saving or arming, then choosing E400 again gives the same E400 number. After a Save or Armed, the next ID is one higher.
 - AC-5.11 A custom profile offers toggles for the six optional gear items and nothing else.
+- AC-5.12 An unused ID follows today's date and is fixed by the first successful Save or by Armed. A refused Save doesn't use it up, and once fixed it stays the same past midnight.
+- AC-5.13 A profile's name and gear can be changed at any time and its code until the code is in a flight ID; after that a code change is refused with a message. Entries already saved keep the old name.
 
 ## 6. Payload (after Setup, so the soak runs during pre-flight)
 - Lens clean
@@ -107,7 +110,7 @@ Health: GCS pre-flight check shows sensors normal (replaces the Gyro, Accel and 
 Airframe, Power, Recovery, Navigation and Plan are as in section 7, with control surfaces shown.
 
 ## 8. Fly and Post-flight
-Fly: Armed box; if Pre-flight hasn't been saved, Fly shows a warning but Armed still works (Rob, Dec 20: warn, don't lock). Checking Armed records the takeoff time and starts a timer (Rob, Dec 22) that counts up against the planned mission time and turns gold if it runs past. Unchecking Armed after an aborted start clears the timer and times, and so does Fly Reset; the app asks first if no Post-flight entry has the takeoff yet. A Landed button records the landing time and stops the timer; tapping it again undoes it. Post-flight warns if either time is missing and still saves.
+Fly: Armed box; if Pre-flight hasn't been saved, Fly shows a warning but Armed still works (Rob, Dec 20: warn, don't lock). Checking Armed records the takeoff time and starts a timer (Rob, Dec 22) that counts up against the planned mission time and turns gold if it runs past. Unchecking Armed after an aborted start clears the timer and times, and so does Fly Reset; the app asks first if no Post-flight entry has those times yet. A Landed button records the landing time and stops the timer; tapping it again undoes it. Post-flight warns if either time is missing and still saves.
 Post-flight: disarm confirmed; airframe and props inspected; airframe and props cleaned (salt spray wiped with a damp freshwater cloth and dried); packed for transport. No FCU log box.
 Flying again switch on Post-flight (Rob, Dec 22): for battery swaps. When on, the cleaned and packed rows are hidden for that flight, so they need no check or note. It is off at the start of every flight.
 
@@ -119,8 +122,9 @@ Acceptance criteria
 - AC-8.5 Landed stores the landing timestamp and stops the timer; unchecking Armed clears the timer, takeoff and landing times.
 - AC-8.6 With Flying again on, the cleaned and packed rows are hidden and Post-flight saves without them; with it off, they follow the normal check-or-note rule.
 - AC-8.7 New flight turns Flying again off.
-- AC-8.8 With a takeoff that no Post-flight entry has, unchecking Armed and Fly Reset ask first; once an entry has it, they don't.
+- AC-8.8 With a takeoff or landing time that no Post-flight entry has, unchecking Armed and Fly Reset ask first; once an entry has them, they don't.
 - AC-8.9 With takeoff or landing missing, Post-flight warns and Save is accepted. Tapping Landed after that Save shows a reminder and lets Post-flight be saved again; the new entry carries the landing time and the reminder goes.
+- AC-8.10 After a Post-flight entry with a landing time, Armed can't be checked again until New flight.
 
 ## 9. Item catalog and vehicle matrix
 - All items live in one data file (`src/core/catalog`), each with: stable `id`, `tab`, `group`, `label`, `appliesTo` (vehicles), `optional` (shown only if fitted), `lockedUntil` (for example soak done).
@@ -218,11 +222,14 @@ Decided (Rob, Dec 22):
 - D13 Custom toggles cover the six optional gear items only.
 - D14 If Payload is finished after Pre-flight is saved, Pre-flight can be saved again, and a reminder shows while the calibration isn't in the log. This doesn't lock Pre-flight Reset or count as an unsaved change.
 - D15 Save does nothing until something has changed since the last Save, so a double tap can't log twice.
-- D16 The app asks before erasing a takeoff time that no Post-flight entry has yet (unchecking Armed, Fly Reset, New flight, switching vehicle).
+- D16 The app asks before erasing a takeoff or landing time that no Post-flight entry has yet (unchecking Armed, Fly Reset, New flight, switching vehicle).
 - D17 Post-flight warns when takeoff or landing isn't recorded, and still saves. Landed tapped after the Save lets Post-flight be saved again, with a reminder until it is.
+- D18 An unused flight ID takes the date it is first used, not the date New flight was pressed.
+- D19 Once a Post-flight entry has a landing time, Armed can't be checked again under that flight ID; the app offers New flight.
+- D20 A build profile's name and gear can change at any time. Its code can change until it is first used in a flight ID, then it's fixed. No deleting in v1.
 
 Open, needed by the build step named:
-- O1 (step 4) An ID created one evening and first used the next day carries the wrong date. Suggested: re-date an unused ID when it is first used.
+- O10 (step 8) Reinstalling the app on a day already flown starts that day's numbers at 01 again. Decide in step 8 whether to read the used IDs from the Sheet.
 - O2 (step 6) Do `checked` and `total` on a Pre row count the Payload rows? Suggested: no, Pre-flight rows only, since Payload has its own columns.
 
 Open, doesn't block the build:
@@ -233,7 +240,7 @@ Open, doesn't block the build:
 1. Core types, catalog, vehicles config and vehicle filter (AC-5.1, 5.2, 5.11, 9.1, 9.2) with unit tests. AC-5.2's restart half is finished in step 5.
 2. Checklist state: check, reset, save rules, Payload warning, Flying again (AC-4.x, 6.8, 6.9, 8.4, 8.6, 10.1, 10.6, 10.7).
 3. Timers with injected clock, soak notification, and times in entries (AC-6.1 to 6.6, 6.10, 8.1 to 8.3, 8.5, 8.8, 8.9).
-4. Flight ID, profile codes, New flight and vehicle switch (AC-5.3 to 5.10, 6.7, 8.7).
+4. Flight ID, profile codes, New flight and vehicle switch (AC-5.3 to 5.10, 5.12, 5.13, 6.7, 8.7, 8.10).
 5. Local storage and outbox (AC-10.2, 10.4).
 6. Sheet row builder and Sheets sync with fake client (AC-10.3, 10.5, 11.x; the Sheet columns for AC-6.5, 6.6 and 8.3).
 7. UI tabs and theme, component tests for the tab flow.

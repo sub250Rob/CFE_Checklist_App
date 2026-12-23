@@ -4,8 +4,8 @@ iPhone and Android checklist app for daily UAV flights (Calypso Monterey Bay). F
 
 ## Status
 - Stack (decided Dec 20): Expo (React Native) + TypeScript, one codebase for iPhone and Android.
-- Decisions and open items are in SPEC.md section 13; open item O1 needs Rob's answer before build step 4 and O2 before step 6. If something new comes up, don't invent an answer; ask Rob, then record it in SPEC.md.
-- Built: step 1 (catalog, vehicles config, vehicle filter), step 2 (checking, Reset, Save rules, warnings, Flying again) and step 3 (soak and flight timers, soak notification, times in entries). Next: a plan for step 4, flight IDs, which needs Rob's answer to O1. All steps are in SPEC.md section 14.
+- Decisions and open items are in SPEC.md section 13; open item O2 needs Rob's answer before build step 6. If something new comes up, don't invent an answer; ask Rob, then record it in SPEC.md.
+- Built: step 1 (catalog, vehicles config, vehicle filter), step 2 (checking, Reset, Save rules, warnings, Flying again), step 3 (soak and flight timers, soak notification, times in entries) and step 4 (flight IDs, build profiles, New flight, switching aircraft). Next: a plan for step 5, local storage and the outbox. All steps are in SPEC.md section 14.
 
 ## Commands
 - Install: npm install

@@ -50,6 +50,7 @@ export function toggleRow(checklist: Checklist, itemId: string, now: Timestamp):
   }
   if (itemId === ARMED) {
     const armed = checklist.flightTimes.takeoffAt !== null;
+    if (!armed && needsNewFlight(checklist)) return checklist;
     return { ...checklist, flightTimes: armed ? NO_FLIGHT_TIMES : { takeoffAt: now, landingAt: null } };
   }
   if (itemId === CALIBRATED) {
@@ -79,6 +80,12 @@ export function setFlyingAgain(checklist: Checklist, on: boolean): Checklist {
   return edit(checklist, 'post', { flyingAgain: on });
 }
 
+/** A blank checklist for the next flight, keeping Payload. */
+export function clearFlight({ tabs, payloadTimes }: Checklist): Checklist {
+  const blank = newChecklist();
+  return { ...blank, tabs: { ...blank.tabs, payload: tabs.payload }, payloadTimes };
+}
+
 /** Records the landing and stops the timer. Again, it undoes that. Does nothing before takeoff. */
 export function toggleLanded(checklist: Checklist, now: Timestamp): Checklist {
   const { takeoffAt, landingAt } = checklist.flightTimes;
@@ -86,9 +93,14 @@ export function toggleLanded(checklist: Checklist, now: Timestamp): Checklist {
   return { ...checklist, flightTimes: { takeoffAt, landingAt: landingAt === null ? now : null } };
 }
 
-/** True when a takeoff is recorded that no Post-flight entry has. Ask before erasing it. */
-export function hasUnloggedTakeoff({ flightTimes, logged }: Checklist): boolean {
-  return flightTimes.takeoffAt !== null && flightTimes.takeoffAt !== logged.post?.takeoffAt;
+/** True when a takeoff or landing is recorded that no Post-flight entry has. Ask before erasing it. */
+export function hasUnloggedFlightTimes({ flightTimes: { takeoffAt, landingAt }, logged: { post } }: Checklist): boolean {
+  return (takeoffAt !== null && takeoffAt !== post?.takeoffAt) || (landingAt !== null && landingAt !== post?.landingAt);
+}
+
+/** True once a landing is logged: one takeoff per flight, so arming again needs a new flight. */
+export function needsNewFlight({ logged }: Checklist): boolean {
+  return logged.post !== null && logged.post.landingAt !== null;
 }
 
 /** The flight timer against the planned time. Null before takeoff. */
@@ -157,6 +169,8 @@ export function saveTab(checklist: Checklist, aircraft: Aircraft, tab: LogTab, s
   const entry: Entry = {
     ...stamp,
     phase: tab,
+    aircraft: aircraft.vehicle.name,
+    buildProfile: aircraft.profile?.name ?? null,
     rows: [...payloadRows, ...rows],
     generalNote,
     plannedMinutes: tab === 'pre' ? plannedMinutes : plannedTime(checklist),
@@ -174,7 +188,7 @@ export function warnings(checklist: Checklist, aircraft: Aircraft, now: Timestam
   if (hasUnloggedCalibration(checklist)) found.push('calibration_not_logged');
   // A landing can't be recorded without a takeoff, so this covers both.
   if (checklist.flightTimes.landingAt === null) found.push('flight_times_missing');
-  if (hasUnloggedFlightTimes(checklist)) found.push('flight_times_not_logged');
+  if (checklist.logged.post !== null && hasUnloggedFlightTimes(checklist)) found.push('flight_times_not_logged');
   return found;
 }
 
@@ -221,12 +235,6 @@ function sameContent(a: TabContent, b: TabContent): boolean {
 function sameRecord<T>(a: Readonly<Record<string, T>>, b: Readonly<Record<string, T>>): boolean {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
-}
-
-/** True when a flight time was recorded after the last Post-flight Save, so no entry carries it yet. */
-function hasUnloggedFlightTimes({ flightTimes: { takeoffAt, landingAt }, logged: { post } }: Checklist): boolean {
-  if (post === null) return false;
-  return (takeoffAt !== null && takeoffAt !== post.takeoffAt) || (landingAt !== null && landingAt !== post.landingAt);
 }
 
 /** What Pre-flight says now, or what it said when saved if it has been cleared since. */

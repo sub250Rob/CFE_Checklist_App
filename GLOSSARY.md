@@ -12,6 +12,10 @@ _Avoid_: Mission, sortie, session
 The name of one flight: the aircraft's code, the local date, and that aircraft's flight number for the day (for example E400-261220-02).
 _Avoid_: Mission ID, flight number (that is only the last part)
 
+**Build Profile**:
+A named custom multirotor: its name, its own 4-character code, and which optional gear it carries.
+_Avoid_: Config, preset, vehicle type
+
 **Entry**:
 The record made by one Save of a flight's pre-flight or post-flight checks. Saving again after a change makes another entry; the latest one is current.
 _Avoid_: Log, record, row
@@ -31,5 +35,6 @@ _Avoid_: Sensor check (that is the aircraft's own gyro, accelerometer and compas
 ## Relationships
 
 - A **Flight** has exactly one **Flight ID**
+- A **Build Profile**'s code is the first part of its **Flight IDs**, so it is fixed once a flight has used it
 - A **Flight** has one or more pre-flight **Entries** and one or more post-flight **Entries** when fully logged
 - A **Calibration** follows one **Soak** and covers one or more **Flights**

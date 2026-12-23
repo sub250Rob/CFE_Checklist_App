@@ -37,11 +37,16 @@ export function parseVehicles(raw: unknown): Vehicles {
   return vehicles;
 }
 
+/** The first part of a flight ID: 4 uppercase letters or digits. */
+export function isAircraftCode(code: string): boolean {
+  return /^[A-Z0-9]{4}$/.test(code);
+}
+
 function parseVehicle(id: VehicleId, raw: unknown): Vehicle {
   if (!isObject(raw)) fail(`vehicle "${id}" is missing`);
   const { name, code, gear } = raw;
   if (typeof name !== 'string' || name.trim() === '') fail(`${id} needs a name`);
-  if (id !== 'custom' && (typeof code !== 'string' || !/^[A-Z0-9]{4}$/.test(code))) {
+  if (id !== 'custom' && (typeof code !== 'string' || !isAircraftCode(code))) {
     fail(`${id} code must be 4 uppercase letters or digits, not ${JSON.stringify(code)}`);
   }
   if (id === 'custom' && code !== null) fail('custom code must be null: each build profile has its own');

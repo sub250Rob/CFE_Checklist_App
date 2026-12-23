@@ -14,9 +14,9 @@ Goal: every acceptance criterion in SPEC.md has a test that comes back pass or f
    - Payload carry-over: checks and times are unchanged after New flight, a vehicle switch and a date change; the next Pre entry repeats the same times.
    - Save again: a change after Save makes a second entry with the same flight_id and phase, a new entry_id and a later saved_at; the first entry is unchanged. Save with nothing changed makes no entry.
    - Flying again: hides the cleaned and packed rows and Save works without them; off, they need a check or note; New flight turns it off.
-   - New flight and vehicle switch: clear Pre-flight, Fly and Post-flight only; ask first when a log tab has unsaved changes or a takeoff isn't in a Post entry; cancel changes nothing.
+   - New flight and vehicle switch: clear Pre-flight, Fly and Post-flight only; ask first when a log tab has unsaved changes or a takeoff or landing isn't in a Post entry; cancel changes nothing. After a logged landing, Armed is refused until New flight.
    - Flight ID: matches AIRCRAFT-YYMMDD-NN for M300, STRV, E400 and a profile code; same month and day in another year gives a different ID; NN starts at 01 and increments per code; each aircraft keeps its own counter on the same day; counter resets at local midnight (23:59 vs 00:00); counter survives an app restart; an unused number is given out again after a vehicle switch, and a Save or Armed uses it up.
-   - Profile codes: prefill from the name ("Hex v2" gives HEXV); a short name pads or asks for a code; a duplicate code (another profile, or M300, STRV, E400) is refused; an edited free code is accepted; codes are uppercase letters and digits only.
+   - Profile codes: prefill from the name ("Hex v2" gives HEXV); a short name gives a short code for the user to finish; a duplicate code (another profile, or M300, STRV, E400) is refused; an edited free code is accepted; codes are uppercase letters and digits only; name and gear can change at any time, the code only until its first use.
    - Log entry builder: Inspections row and Items rows match the schema in SPEC.md 10.5 exactly. Pre rows carry lens_clean, sd_installed, soak_start_at, soak_end_at and calibrated_at (empty when the soak hasn't finished); Post rows carry none of them; Payload items appear in the Items tab under group Payload for Pre rows only; Post rows carry takeoff_at, landing_at, planned_min and actual_min; Pre and Post rows for one flight share a flight_id; relabelling a catalog item changes the label on new rows only and never the item_id.
    - Fly warning: shown while Pre-flight is unsaved, gone after Save; Armed works either way.
 2. Timer tests with a fake clock
@@ -54,7 +54,8 @@ Goal: every acceptance criterion in SPEC.md has a test that comes back pass or f
 | AC-5.1, 5.2, 5.11 | Unit: Vehicle filter; Custom build toggles |
 | AC-5.3 to 5.7 | Unit: Flight ID; Profile codes; Log entry builder (shared flight_id) |
 | AC-5.8, 5.9 | Unit: New flight and vehicle switch; component test for the confirmation |
-| AC-5.10 | Unit: Flight ID (unused number) |
+| AC-5.10, 5.12 | Unit: Flight ID (unused number, re-dating) |
+| AC-5.13 | Unit: Profile codes |
 | AC-6.1 to 6.3 | Timer tests with a fake clock; Unit: Soak lock |
 | AC-6.4 | Timer tests: soak-end notification |
 | AC-6.5, 6.6 | Unit: times in entries (step 3); Log entry builder (step 6) |
@@ -65,7 +66,7 @@ Goal: every acceptance criterion in SPEC.md has a test that comes back pass or f
 | AC-8.3 | Unit: times in entries (step 3); Log entry builder (step 6) |
 | AC-8.4 | Unit: Fly warning |
 | AC-8.6, 8.7 | Unit: Flying again |
-| AC-8.8, 8.9 | Unit: Flight times (ask before erasing, missing times, late Landed) |
+| AC-8.8 to 8.10 | Unit: Flight times (ask before erasing, missing times, late Landed) |
 | AC-9.1, 9.2 | Unit: Vehicle filter (fixture flip, malformed file) |
 | AC-10.1 | Unit: Unchecked-needs-note |
 | AC-10.2, 10.4 | Outbox and sync tests (network-up, ordering, restart) |

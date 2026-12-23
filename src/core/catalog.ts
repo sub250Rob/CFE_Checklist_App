@@ -25,6 +25,7 @@ export const catalog: readonly CatalogItem[] = [
     tab: 'payload',
     group: 'Payload',
     label: 'Calibrated against the black box',
+    lockedUntil: 'soak_done',
   },
   {
     id: 'pre.airframe.props',

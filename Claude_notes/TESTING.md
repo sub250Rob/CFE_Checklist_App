@@ -57,13 +57,15 @@ Goal: every acceptance criterion in SPEC.md has a test that comes back pass or f
 | AC-5.10 | Unit: Flight ID (unused number) |
 | AC-6.1 to 6.3 | Timer tests with a fake clock; Unit: Soak lock |
 | AC-6.4 | Timer tests: soak-end notification |
-| AC-6.5, 6.6 | Unit: Log entry builder |
+| AC-6.5, 6.6 | Unit: times in entries (step 3); Log entry builder (step 6) |
 | AC-6.7 | Unit: Payload carry-over |
 | AC-6.8, 6.9 | Unit: Payload warning |
+| AC-6.10 | Timer tests with a fake clock |
 | AC-8.1, 8.2, 8.5 | Timer tests with a fake clock |
-| AC-8.3 | Unit: Log entry builder |
+| AC-8.3 | Unit: times in entries (step 3); Log entry builder (step 6) |
 | AC-8.4 | Unit: Fly warning |
 | AC-8.6, 8.7 | Unit: Flying again |
+| AC-8.8, 8.9 | Unit: Flight times (ask before erasing, missing times, late Landed) |
 | AC-9.1, 9.2 | Unit: Vehicle filter (fixture flip, malformed file) |
 | AC-10.1 | Unit: Unchecked-needs-note |
 | AC-10.2, 10.4 | Outbox and sync tests (network-up, ordering, restart) |

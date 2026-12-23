@@ -1,86 +1,102 @@
-# PLAN: build step 2, checking, Reset, Save rules, Payload warning and Flying again
+# PLAN: build step 3, soak countdown and flight timer
 
-Status: approved by Rob and built Dec 22, 2026, with the suggested answer to both questions (now D14 and D15 in SPEC.md).
-Spec: SPEC.md sections 4, 6, 8, 10 and 14 (step 2). Step 1 is built; its row list now lives in `src/core/catalog.ts`.
+Status: approved by Rob and built Dec 22, 2026, with the suggested answer to both questions (now D16 and D17 in SPEC.md).
+Spec: SPEC.md sections 6, 8 and 14 (step 3). Steps 1 and 2 are built.
 
 ## What this step delivers
-Pure code that holds one flight's checklist and applies the rules for changing it: what a tap does, when Reset is allowed, when Save is allowed, and what a Save records. No screens, storage, clock or network yet.
+- The 10-minute soak countdown, and the lock that keeps calibration off until it finishes.
+- The flight timer: takeoff, landing, and running past the planned time.
+- A notification when the soak ends.
+- The times themselves, copied into each saved entry.
+
+Both timers are worked out from stored start times, never from a running counter, so they stay right when the phone sleeps or the app is closed. No screens or storage yet.
 
 ## Questions for Rob (both answered: as suggested)
-1. **Payload finished after Pre-flight is saved (O4).** The soak takes 10 minutes, so you may save Pre-flight first and calibrate after. The saved entry then has no calibration in it.
-   - Suggested: let Pre-flight be saved again, and show a reminder such as "Calibration isn't in the log yet". This doesn't lock Pre-flight Reset or trigger the unsaved-changes warning, so clearing Payload at a new site won't nag you.
-   - Alternative: do nothing. The log shows that flight as uncalibrated, unless you change something on Pre-flight and save again.
-2. **Pressing Save twice (O5).** Each Save adds a row to the Sheet.
-   - Suggested: Save turns off until something changes, so a double tap with gloves can't log the same entry twice.
-   - Alternative: every press adds a row.
+1. **Losing a takeoff time by accident (O6).** Unchecking Armed clears the takeoff and landing times, and so does Fly Reset. You might uncheck Armed just because you've disarmed after landing, or brush it with a glove in flight. Either way the times are gone for good.
+   - Suggested: the app asks "Clear the flight times?" first, whenever a takeoff is recorded that no Post-flight entry has yet. This is the same rule New flight already uses. An aborted start costs one extra tap.
+   - Alternative: clear straight away, as the spec reads now.
+2. **Forgetting to tap Landed (O7).** The timer keeps running, and Post-flight would save with no landing time.
+   - Suggested: Post-flight warns when takeoff or landing isn't recorded, and Save still works, as with Payload. If you tap Landed after saving, Post-flight can be saved again so the time reaches the log, with a reminder until it does. The landing time is always the moment you tap, so a late tap logs a late time.
+   - Alternative: no warning. The landing column is left empty.
 
 The rest of this plan uses the suggested answers.
 
 ## Acceptance criteria covered
 | Criterion | In this step |
 | --- | --- |
-| AC-4.1 Tap checks and unchecks; the count updates | Rule and count; the badge on screen comes in step 7 |
-| AC-4.2 Payload and Fly Reset clear their checks | Checks only; clearing the timers comes in step 3 |
-| AC-4.3 Log-tab Reset is off while a change is unsaved, on after Save | Full, except the button on screen |
-| AC-4.4 Reset on one tab never changes another; Setup has none | Full, except the screen |
-| AC-6.8 Unfinished Payload warns, Save still works | Full, except the screen |
-| AC-8.4 Fly warns until Pre-flight is saved; Armed still works | Full, except the screen |
-| AC-8.6 Flying again hides the cleaned and packed rows | Full, except the screen |
-| AC-10.1 Save needs a check or a note on every row | Full |
-| AC-10.6 Saving again after a change makes a second entry | Full; writing it to the phone comes in step 5 |
+| AC-4.2 Payload and Fly Reset clear their timers | Full; the checks half was step 2 |
+| AC-6.1 Remaining time comes from the stored start | Full |
+| AC-6.2 Calibration is locked until the soak is done | Full, except the screen |
+| AC-6.3 Right after switching tabs, backgrounding and relaunching | The arithmetic, and that the times survive being stored and read back. The real relaunch comes with storage in step 5 |
+| AC-6.4 Notification when the soak ends | Scheduling and cancelling, tested with a stand-in. Hearing it on a phone waits for the screens in step 7 |
+| AC-6.5, AC-6.6 Pre-flight entries carry Payload times, Post-flight ones don't | The entry; the Sheet columns come in step 6 |
+| AC-8.1, AC-8.2, AC-8.5 Flight timer, overrun, Landed | Full, except the screen |
+| AC-8.3 Post-flight entry carries takeoff and landing | The entry; the Sheet columns come in step 6 |
+
+Recording the times in entries was listed under step 6. It moves here because this is where the times first exist. If you approve, I'll update SPEC.md to match and add criteria for your two answers.
 
 ## Rules this plan fixes
 The spec leaves these details open. Approving the plan approves them.
-- **Unsaved** means the tab differs from its last Save, or from blank if it was never saved. Undoing a mis-tap makes it saved again.
-- **Reset** on a log tab clears checks, notes, the general note and planned minutes. Post-flight Reset also turns Flying again off. A Reset after a Save leaves the saved entry alone.
-- **Count** is checked rows out of visible rows. A row with only a note still counts as not done.
-- **Notes** made only of spaces count as no note. Checking a row keeps its note, and the note is saved with it.
-- **Planned mission time** is done when it holds a whole number of minutes above zero. Tapping the row doesn't check it. Left blank, it needs a note like any other row.
-- **Fly warning** shows when Pre-flight was never saved for this flight, or has changed since its last Save. Saving and then resetting Pre-flight doesn't bring it back.
-- **Flying again** only hides the two rows. Turning it off brings back whatever was checked on them. Hidden rows aren't counted or saved.
+
+**Soak**
+- Tapping the soak row starts the countdown. The row checks itself at zero. Tapping it again does nothing, so a stray tap can't restart the soak. Payload Reset is the way to start over.
+- The soak end time is the start plus 10:00, even if you calibrate later.
+- Calibration is also locked if the soak was never started.
+- Calibrating records the time. Unchecking it clears that time, and checking it again records a new one.
+- The countdown never shows more than 10:00, even if the phone corrects its clock backwards when it finds signal.
+- A new calibration after a Payload Reset counts as not yet logged, so the "Calibration isn't in the log yet" reminder shows until Pre-flight is saved again.
+
+**Flight timer**
+- Landed can only be tapped after Armed. Tapping it again undoes it and the timer carries on from takeoff, in case you hit it in the air.
+- Gold starts once the time is past the plan: 25:00 on a 25-minute plan is not over, 25:01 is. It stays gold after landing if the flight ran over.
+- With no planned time, the timer counts up and never turns gold.
+- If Pre-flight was reset after its Save, the timer uses the planned time from that saved entry.
+
+**Notification**
+- The app asks permission the first time you start a soak. If you say no, the countdown still works and nothing else changes.
+- It says the soak is done and calibration is unlocked. It shows even with the app open, since you'll probably be on Pre-flight.
+- Payload Reset cancels it.
+
+## New library
+`expo-notifications`, Expo's own notifications package, installed at the version that matches this Expo release.
+- **iPhone:** no extra setup beyond the permission prompt.
+- **Android:** newer versions may deliver a notification late unless the app declares an exact-alarm permission. I'd add `USE_EXACT_ALARM`, which exists for timer and alarm apps and doesn't prompt the user. If the app ever goes on the Play Store, Google reviews its use.
 
 ## Files
 | File | Holds |
 | --- | --- |
-| `src/core/checklist.ts` | The checklist and the functions below |
-| `src/core/types.ts` | New types: `Checklist`, `Entry`, `EntryRow` |
-| `src/core/catalog.ts` | Two small additions: `hiddenWhenFlyingAgain` on the cleaned and packed rows, and a marker that planned time is typed in, not tapped |
-| `src/core/__tests__/checklist.test.ts` | Tests |
+| `src/core/timers.ts` | Soak time remaining, and the flight timer's elapsed time and overrun |
+| `src/core/checklist.ts` | Changes: start soak, calibrate, Armed, Landed, the times in entries, and the new warnings |
+| `src/core/types.ts` | The four stored times, and times on `Entry` |
+| `src/core/catalog.ts` | The `lockedUntil` flag on calibration, now with a test |
+| `src/notifications/soakAlert.ts` | Schedules one notification when a soak starts and cancels it when Payload is reset |
+| `src/notifications/expoNotifier.ts` | The only file that talks to `expo-notifications` |
+| `app.json` | The Android permission |
+| Tests | `timers.test.ts` and `soakAlert.test.ts` (new), `checklist.test.ts` (extended) |
 
-## Functions
-Each one takes a checklist and returns a new one. None of them changes its input or reads the clock.
+## Changes to step 2 code
+Whether the soak is done depends on the time, so `toggleRow`, `tabRows` and `warnings` now take the current time as an argument. `saveTab` uses its saved time. Core still never reads the clock itself. The step 2 tests change only to pass a time in, plus any that check calibration, which now need a finished soak first.
 
-| Function | Does |
-| --- | --- |
-| `newChecklist()` | A blank checklist |
-| `toggleRow`, `setNote`, `setGeneralNote`, `setPlannedMinutes`, `setFlyingAgain` | One change each |
-| `tabRows(checklist, aircraft, tab)` | The rows to show, each with checked and note, plus the done and total counts |
-| `canReset`, `resetTab` | Whether Reset is allowed, and doing it. A refused Reset changes nothing |
-| `saveTab(checklist, aircraft, tab, stamp)` | Either the new checklist and an `Entry`, or the rows that still need a check or a note |
-| `warnings(checklist, aircraft)` | Which of these apply: Payload unfinished, calibration not in the log yet, Pre-flight not saved |
-
-- `aircraft` is the vehicle plus its build profile, if it has one.
-- `stamp` is the entry ID, flight ID and saved time, passed in by the caller. Tests use fixed values. Real flight IDs arrive in step 4.
-- An `Entry` copies its rows, labels and notes at the moment of saving, so later changes can't alter it. A Pre-flight entry includes the Payload rows, so a second Save can record a late calibration. Payload times join it in step 6.
+Times are stored as plain timestamps. Step 6 turns them into local time with an offset for the Sheet.
 
 ## Tests to write first
-1. Tapping an unchecked row checks it, tapping again clears it, and the count follows. (AC-4.1)
-2. Reset on each of the four tabs clears that tab and leaves the other three as they were. (AC-4.2, 4.4)
-3. Log-tab Reset is refused with a check, note, general note or planned time unsaved, and allowed straight after Save. Undoing the change also allows it. (AC-4.3)
-4. Save is refused with one unchecked row and no note, naming that row. A note of spaces is still refused, and a real note is accepted. (AC-10.1)
-5. Planned time: blank, zero and 12.5 aren't done; 25 is. (AC-10.1)
-6. Unchecked Payload rows warn and never block Save. The warning goes when all are checked. (AC-6.8)
-7. The Fly warning shows before the Pre-flight Save and goes after it, and Armed can be checked either way. (AC-8.4)
-8. Flying again hides exactly the cleaned and packed rows, and Post-flight saves without them. Turned off, they need a check or note again. (AC-8.6)
-9. Save, change a note, save again: two entries with the same flight ID and phase, different entry IDs and a later saved time. The first entry is unchanged. (AC-10.6)
-10. A second Save with no change makes no entry. (O5)
-11. Calibrating after the Pre-flight Save shows the reminder and allows another Save. Reset stays allowed. (O4)
-12. A row the aircraft doesn't show is never counted, required or saved. Tested with the M300, which has no flotation row.
+All use a made-up clock, so none of them wait.
+1. Remaining time is 10:00 at the start, 0:01 at 9:59, zero at 10:00, and still zero the next day. (AC-6.1)
+2. A clock that moves backwards never shows more than 10:00.
+3. Calibration is refused before a soak, refused at 9:59, and accepted at 10:00. (AC-6.2)
+4. The soak row checks itself at 10:00, and tapping it during or after the soak changes nothing.
+5. After 20 minutes with no taps, and after being stored and read back, the soak and flight times are right. (AC-6.3, 8.1)
+6. Payload Reset clears the soak and calibration times. Fly Reset clears takeoff and landing. Neither touches the other. (AC-4.2)
+7. Armed starts the timer, Landed stops it, a second tap on Landed resumes it, and unchecking Armed clears everything. Landed without Armed does nothing. (AC-8.1, 8.5)
+8. Overrun at 25:00, 25:01, after landing, with no plan, and after Pre-flight is saved and reset. (AC-8.2)
+9. The app must ask before clearing a takeoff that isn't logged, and not once a Post-flight entry has it. (O6)
+10. Post-flight warns with no takeoff or no landing, and still saves. A late Landed allows another Save, with a reminder until then. (O7)
+11. Pre-flight entries carry the soak start, soak end and calibration times, with the last two empty if the soak isn't finished. Post-flight entries carry takeoff and landing, and no Payload times. (AC-6.5, 6.6, 8.3)
+12. A second calibration after a Payload Reset brings the reminder back.
+13. Starting a soak schedules one notification for start plus 10:00. Other changes schedule nothing. Payload Reset cancels it. Permission refused schedules nothing and causes no error. (AC-6.4)
 
 ## Done when
-The tests above pass, breaking the code on purpose is caught by a test, the full suite, `npx tsc --noEmit` and `npx eslint .` are clean, and the output has been shown to Rob.
+The tests above pass, breaking the code on purpose is caught by a test, the full suite, `npx tsc --noEmit`, `npx eslint .` and a trial bundle for both phones are clean, and the output has been shown to Rob.
 
 ## Not in this step
-The soak countdown, its lock on calibration, and the flight timer (step 3). Flight IDs, New flight and switching aircraft (step 4). Storage (step 5). Sheet rows (step 6). Screens (step 7).
-
-For step 3 to handle: the flight timer needs the planned time even if Pre-flight has been reset after its Save.
+Flight IDs, New flight and switching aircraft (step 4). Storage (step 5). Sheet columns, including how to round the actual flight minutes (step 6). The timers on screen and trying the notification on a phone (step 7).

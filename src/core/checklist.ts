@@ -1,32 +1,60 @@
 import { catalog } from './catalog';
+import { flightClock, soakEndAt } from './timers';
+import type { FlightClock } from './timers';
 import type {
   Aircraft,
   CatalogItem,
   Checklist,
   ChecklistTab,
+  FlightTimes,
+  Entry,
   LogTab,
+  LoggedPre,
+  PayloadTimes,
   Row,
   SaveResult,
   SaveStamp,
   TabContent,
+  Timestamp,
   Warning,
 } from './types';
 import { visibleItems } from './visibleItems';
 
 const BLANK: TabContent = { checked: {}, notes: {}, generalNote: '', plannedMinutes: null, flyingAgain: false };
+const PLANNED_TIME = 'pre.plan.planned_min';
+const SOAK = 'payload.soak';
+const CALIBRATED = 'payload.calibrated';
+const ARMED = 'fly.armed';
+
+const NO_PAYLOAD_TIMES: PayloadTimes = { soakStartAt: null, calibratedAt: null };
+const NO_FLIGHT_TIMES: FlightTimes = { takeoffAt: null, landingAt: null };
 
 export function newChecklist(): Checklist {
   return {
     tabs: { payload: BLANK, pre: BLANK, fly: BLANK, post: BLANK },
     baseline: { pre: BLANK, post: BLANK },
-    loggedPayload: null,
+    payloadTimes: NO_PAYLOAD_TIMES,
+    flightTimes: NO_FLIGHT_TIMES,
+    logged: { pre: null, post: null },
   };
 }
 
 /** Checks an unchecked row, or clears a checked one. */
-export function toggleRow(checklist: Checklist, itemId: string): Checklist {
-  const { tab, typedIn } = itemById(itemId);
+export function toggleRow(checklist: Checklist, itemId: string, now: Timestamp): Checklist {
+  const { tab, typedIn, lockedUntil } = itemById(itemId);
+  const { payloadTimes } = checklist;
   if (typedIn) return checklist;
+  if (lockedUntil === 'soak_done' && soakEndAt(payloadTimes.soakStartAt, now) === null) return checklist;
+  if (itemId === SOAK) {
+    return payloadTimes.soakStartAt === null ? { ...checklist, payloadTimes: { soakStartAt: now, calibratedAt: null } } : checklist;
+  }
+  if (itemId === ARMED) {
+    const armed = checklist.flightTimes.takeoffAt !== null;
+    return { ...checklist, flightTimes: armed ? NO_FLIGHT_TIMES : { takeoffAt: now, landingAt: null } };
+  }
+  if (itemId === CALIBRATED) {
+    return { ...checklist, payloadTimes: { ...payloadTimes, calibratedAt: payloadTimes.calibratedAt === null ? now : null } };
+  }
   const { checked } = checklist.tabs[tab];
   return edit(checklist, tab, {
     checked: checked[itemId] ? without(checked, itemId) : { ...checked, [itemId]: true },
@@ -51,8 +79,30 @@ export function setFlyingAgain(checklist: Checklist, on: boolean): Checklist {
   return edit(checklist, 'post', { flyingAgain: on });
 }
 
+/** Records the landing and stops the timer. Again, it undoes that. Does nothing before takeoff. */
+export function toggleLanded(checklist: Checklist, now: Timestamp): Checklist {
+  const { takeoffAt, landingAt } = checklist.flightTimes;
+  if (takeoffAt === null) return checklist;
+  return { ...checklist, flightTimes: { takeoffAt, landingAt: landingAt === null ? now : null } };
+}
+
+/** True when a takeoff is recorded that no Post-flight entry has. Ask before erasing it. */
+export function hasUnloggedTakeoff({ flightTimes, logged }: Checklist): boolean {
+  return flightTimes.takeoffAt !== null && flightTimes.takeoffAt !== logged.post?.takeoffAt;
+}
+
+/** The flight timer against the planned time. Null before takeoff. */
+export function flightTimer(checklist: Checklist, now: Timestamp): FlightClock | null {
+  return flightClock(checklist.flightTimes, plannedTime(checklist), now);
+}
+
 /** The rows this aircraft shows on a tab, with how many are done. */
-export function tabRows(checklist: Checklist, aircraft: Aircraft, tab: ChecklistTab): { rows: Row[]; done: number; total: number } {
+export function tabRows(
+  checklist: Checklist,
+  aircraft: Aircraft,
+  tab: ChecklistTab,
+  now: Timestamp,
+): { rows: Row[]; done: number; total: number } {
   const content = checklist.tabs[tab];
   const shown = visibleItems(catalog, aircraft.vehicle, tab, aircraft.profile).filter(
     (item) => !(item.hiddenWhenFlyingAgain && content.flyingAgain),
@@ -61,7 +111,7 @@ export function tabRows(checklist: Checklist, aircraft: Aircraft, tab: Checklist
     id: item.id,
     group: item.group,
     label: item.label,
-    checked: item.typedIn ? isWholeMinutes(content.plannedMinutes) : content.checked[item.id] === true,
+    checked: isDone(checklist, item, now),
     note: content.notes[item.id] ?? '',
   }));
   return { rows, done: rows.filter((row) => row.checked).length, total: rows.length };
@@ -76,43 +126,81 @@ export function canReset(checklist: Checklist, tab: ChecklistTab): boolean {
 export function resetTab(checklist: Checklist, tab: ChecklistTab): Checklist {
   if (!canReset(checklist, tab)) return checklist;
   const cleared = edit(checklist, tab, BLANK);
+  if (tab === 'fly') return { ...cleared, flightTimes: NO_FLIGHT_TIMES };
+  if (tab === 'payload') return { ...cleared, payloadTimes: NO_PAYLOAD_TIMES };
   return isLogTab(tab) ? { ...cleared, baseline: { ...cleared.baseline, [tab]: BLANK } } : cleared;
 }
 
 /** Saves a log tab, or says why it can't be saved. */
 export function saveTab(checklist: Checklist, aircraft: Aircraft, tab: LogTab, stamp: SaveStamp): SaveResult {
-  const { rows } = tabRows(checklist, aircraft, tab);
+  const now = stamp.savedAt;
+  const { rows } = tabRows(checklist, aircraft, tab, now);
   const incomplete = rows.filter((row) => !row.checked && row.note === '');
   if (incomplete.length > 0) {
     return { ok: false, reason: 'rows_incomplete', rowIds: incomplete.map((row) => row.id) };
   }
-  const payloadProgress =
-    tab === 'pre' && Object.keys(checklist.tabs.payload.checked).some((id) => hasUnloggedPayload(checklist, id));
-  if (sameContent(checklist.tabs[tab], checklist.baseline[tab]) && !payloadProgress) {
+  const moreToLog = tab === 'pre' ? hasUnloggedPayload(checklist, now) : hasUnloggedFlightTimes(checklist);
+  if (sameContent(checklist.tabs[tab], checklist.baseline[tab]) && !moreToLog) {
     return { ok: false, reason: 'nothing_changed' };
   }
   const { generalNote, plannedMinutes } = checklist.tabs[tab];
-  const payloadRows = tab === 'pre' ? tabRows(checklist, aircraft, 'payload').rows : [];
+  const payloadRows = tab === 'pre' ? tabRows(checklist, aircraft, 'payload', now).rows : [];
   const saved: Checklist = {
     ...checklist,
     baseline: { ...checklist.baseline, [tab]: checklist.tabs[tab] },
-    loggedPayload: tab === 'pre' ? checklist.tabs.payload.checked : checklist.loggedPayload,
+    logged:
+      tab === 'pre'
+        ? { ...checklist.logged, pre: payloadProgress(checklist, now) }
+        : { ...checklist.logged, post: checklist.flightTimes },
   };
-  return { ok: true, checklist: saved, entry: { ...stamp, phase: tab, rows: [...payloadRows, ...rows], generalNote, plannedMinutes } };
+  const { soakStartAt, calibratedAt } = checklist.payloadTimes;
+  const entry: Entry = {
+    ...stamp,
+    phase: tab,
+    rows: [...payloadRows, ...rows],
+    generalNote,
+    plannedMinutes: tab === 'pre' ? plannedMinutes : plannedTime(checklist),
+    payloadTimes: tab === 'pre' ? { soakStartAt, soakEndAt: soakEndAt(soakStartAt, now), calibratedAt } : null,
+    flightTimes: tab === 'post' ? checklist.flightTimes : null,
+  };
+  return { ok: true, checklist: saved, entry };
 }
 
-export function warnings(checklist: Checklist, aircraft: Aircraft): Warning[] {
+export function warnings(checklist: Checklist, aircraft: Aircraft, now: Timestamp): Warning[] {
   const found: Warning[] = [];
-  const payload = tabRows(checklist, aircraft, 'payload');
+  const payload = tabRows(checklist, aircraft, 'payload', now);
   if (payload.done < payload.total) found.push('payload_unfinished');
-  if (checklist.loggedPayload === null || !canReset(checklist, 'pre')) found.push('pre_flight_not_saved');
-  if (hasUnloggedPayload(checklist, 'payload.calibrated')) found.push('calibration_not_logged');
+  if (checklist.logged.pre === null || !canReset(checklist, 'pre')) found.push('pre_flight_not_saved');
+  if (hasUnloggedCalibration(checklist)) found.push('calibration_not_logged');
+  // A landing can't be recorded without a takeoff, so this covers both.
+  if (checklist.flightTimes.landingAt === null) found.push('flight_times_missing');
+  if (hasUnloggedFlightTimes(checklist)) found.push('flight_times_not_logged');
   return found;
 }
 
-/** True when a Payload row was checked after the last Pre-flight Save, so no entry carries it yet. */
-function hasUnloggedPayload({ tabs, loggedPayload }: Checklist, itemId: string): boolean {
-  return loggedPayload !== null && tabs.payload.checked[itemId] === true && !loggedPayload[itemId];
+function payloadProgress({ tabs, payloadTimes }: Checklist, now: Timestamp): LoggedPre {
+  return {
+    plannedMinutes: tabs.pre.plannedMinutes,
+    payload: tabs.payload.checked,
+    soakEndAt: soakEndAt(payloadTimes.soakStartAt, now),
+    calibratedAt: payloadTimes.calibratedAt,
+  };
+}
+
+/** True when a Payload row was finished after the last Pre-flight Save, so no entry carries it yet. */
+function hasUnloggedPayload(checklist: Checklist, now: Timestamp): boolean {
+  const { pre } = checklist.logged;
+  if (pre === null) return false;
+  const current = payloadProgress(checklist, now);
+  return (
+    hasUnloggedCalibration(checklist) ||
+    (current.soakEndAt !== null && current.soakEndAt !== pre.soakEndAt) ||
+    Object.keys(current.payload).some((id) => !pre.payload[id])
+  );
+}
+
+function hasUnloggedCalibration({ logged, payloadTimes: { calibratedAt } }: Checklist): boolean {
+  return logged.pre !== null && calibratedAt !== null && calibratedAt !== logged.pre.calibratedAt;
 }
 
 function isLogTab(tab: ChecklistTab): tab is LogTab {
@@ -133,6 +221,34 @@ function sameContent(a: TabContent, b: TabContent): boolean {
 function sameRecord<T>(a: Readonly<Record<string, T>>, b: Readonly<Record<string, T>>): boolean {
   const keys = Object.keys(a);
   return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
+/** True when a flight time was recorded after the last Post-flight Save, so no entry carries it yet. */
+function hasUnloggedFlightTimes({ flightTimes: { takeoffAt, landingAt }, logged: { post } }: Checklist): boolean {
+  if (post === null) return false;
+  return (takeoffAt !== null && takeoffAt !== post.takeoffAt) || (landingAt !== null && landingAt !== post.landingAt);
+}
+
+/** What Pre-flight says now, or what it said when saved if it has been cleared since. */
+function plannedTime({ tabs, logged }: Checklist): number | null {
+  const minutes = tabs.pre.plannedMinutes ?? logged.pre?.plannedMinutes ?? null;
+  return isWholeMinutes(minutes) ? minutes : null;
+}
+
+/** Rows tied to a time or a typed value are done because of that value, not a stored check. */
+function isDone(checklist: Checklist, { id, tab }: CatalogItem, now: Timestamp): boolean {
+  switch (id) {
+    case PLANNED_TIME:
+      return isWholeMinutes(checklist.tabs.pre.plannedMinutes);
+    case SOAK:
+      return soakEndAt(checklist.payloadTimes.soakStartAt, now) !== null;
+    case CALIBRATED:
+      return checklist.payloadTimes.calibratedAt !== null;
+    case ARMED:
+      return checklist.flightTimes.takeoffAt !== null;
+    default:
+      return checklist.tabs[tab].checked[id] === true;
+  }
 }
 
 function isWholeMinutes(minutes: number | null): boolean {

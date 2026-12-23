@@ -81,6 +81,7 @@ Acceptance criteria
 - AC-6.7 After New flight, a vehicle switch or a date change, Payload checks and times are unchanged, and the next Pre-flight entry carries the same soak and calibration times.
 - AC-6.8 With a Payload row unchecked, Pre-flight shows a warning and Save is still accepted; the warning goes away when all Payload rows are checked.
 - AC-6.9 Calibrating after Pre-flight is saved shows a reminder and lets Pre-flight be saved again; the new entry carries the calibration and the reminder goes. Pre-flight Reset stays enabled throughout.
+- AC-6.10 Tapping the soak row starts the soak; the row checks itself at zero, and tapping it during or after the soak changes nothing. A new calibration after a Payload Reset counts as not yet logged.
 
 ## 7. Pre-flight (Striver Mini on PX4, and custom ArduPilot / PX4 builds)
 Airframe: props (no damage, installed properly); motors (no damage); airframe (no damage); control surfaces (no damage, articulate properly; fixed-wing only).
@@ -106,7 +107,7 @@ Health: GCS pre-flight check shows sensors normal (replaces the Gyro, Accel and 
 Airframe, Power, Recovery, Navigation and Plan are as in section 7, with control surfaces shown.
 
 ## 8. Fly and Post-flight
-Fly: Armed box; if Pre-flight hasn't been saved, Fly shows a warning but Armed still works (Rob, Dec 20: warn, don't lock). Checking Armed records the takeoff time and starts a timer (Rob, Dec 22) that counts up against the planned mission time and turns gold if it runs past. Unchecking Armed after an aborted start clears the timer and times. A Landed button records the landing time and stops the timer.
+Fly: Armed box; if Pre-flight hasn't been saved, Fly shows a warning but Armed still works (Rob, Dec 20: warn, don't lock). Checking Armed records the takeoff time and starts a timer (Rob, Dec 22) that counts up against the planned mission time and turns gold if it runs past. Unchecking Armed after an aborted start clears the timer and times, and so does Fly Reset; the app asks first if no Post-flight entry has the takeoff yet. A Landed button records the landing time and stops the timer; tapping it again undoes it. Post-flight warns if either time is missing and still saves.
 Post-flight: disarm confirmed; airframe and props inspected; airframe and props cleaned (salt spray wiped with a damp freshwater cloth and dried); packed for transport. No FCU log box.
 Flying again switch on Post-flight (Rob, Dec 22): for battery swaps. When on, the cleaned and packed rows are hidden for that flight, so they need no check or note. It is off at the start of every flight.
 
@@ -118,6 +119,8 @@ Acceptance criteria
 - AC-8.5 Landed stores the landing timestamp and stops the timer; unchecking Armed clears the timer, takeoff and landing times.
 - AC-8.6 With Flying again on, the cleaned and packed rows are hidden and Post-flight saves without them; with it off, they follow the normal check-or-note rule.
 - AC-8.7 New flight turns Flying again off.
+- AC-8.8 With a takeoff that no Post-flight entry has, unchecking Armed and Fly Reset ask first; once an entry has it, they don't.
+- AC-8.9 With takeoff or landing missing, Post-flight warns and Save is accepted. Tapping Landed after that Save shows a reminder and lets Post-flight be saved again; the new entry carries the landing time and the reminder goes.
 
 ## 9. Item catalog and vehicle matrix
 - All items live in one data file (`src/core/catalog`), each with: stable `id`, `tab`, `group`, `label`, `appliesTo` (vehicles), `optional` (shown only if fitted), `lockedUntil` (for example soak done).
@@ -215,6 +218,8 @@ Decided (Rob, Dec 22):
 - D13 Custom toggles cover the six optional gear items only.
 - D14 If Payload is finished after Pre-flight is saved, Pre-flight can be saved again, and a reminder shows while the calibration isn't in the log. This doesn't lock Pre-flight Reset or count as an unsaved change.
 - D15 Save does nothing until something has changed since the last Save, so a double tap can't log twice.
+- D16 The app asks before erasing a takeoff time that no Post-flight entry has yet (unchecking Armed, Fly Reset, New flight, switching vehicle).
+- D17 Post-flight warns when takeoff or landing isn't recorded, and still saves. Landed tapped after the Save lets Post-flight be saved again, with a reminder until it is.
 
 Open, needed by the build step named:
 - O1 (step 4) An ID created one evening and first used the next day carries the wrong date. Suggested: re-date an unused ID when it is first used.
@@ -227,10 +232,10 @@ Open, doesn't block the build:
 ## 14. Build order
 1. Core types, catalog, vehicles config and vehicle filter (AC-5.1, 5.2, 5.11, 9.1, 9.2) with unit tests. AC-5.2's restart half is finished in step 5.
 2. Checklist state: check, reset, save rules, Payload warning, Flying again (AC-4.x, 6.8, 6.9, 8.4, 8.6, 10.1, 10.6, 10.7).
-3. Timers with injected clock (AC-6.1 to 6.4, 8.1, 8.2, 8.5).
+3. Timers with injected clock, soak notification, and times in entries (AC-6.1 to 6.6, 6.10, 8.1 to 8.3, 8.5, 8.8, 8.9).
 4. Flight ID, profile codes, New flight and vehicle switch (AC-5.3 to 5.10, 6.7, 8.7).
 5. Local storage and outbox (AC-10.2, 10.4).
-6. Log entry builder and Sheets sync with fake client (AC-6.5, 6.6, 8.3, 10.3, 10.5, 11.x).
+6. Sheet row builder and Sheets sync with fake client (AC-10.3, 10.5, 11.x; the Sheet columns for AC-6.5, 6.6 and 8.3).
 7. UI tabs and theme, component tests for the tab flow.
 8. Google sign-in and real Sheet, tested by hand on the phone. Needs a development build; Google sign-in doesn't run in Expo Go.
 9. E2E flow on an Android emulator, then the iOS simulator on a Mac.

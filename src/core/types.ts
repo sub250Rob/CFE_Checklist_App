@@ -53,6 +53,8 @@ export interface CatalogItem {
   optional?: GearKey;
   /** Filled in by typing a value, so tapping the row does nothing. */
   typedIn?: true;
+  /** The row can't be checked until this has happened. */
+  lockedUntil?: 'soak_done';
   /** Hidden on Post-flight while Flying again is on. */
   hiddenWhenFlyingAgain?: true;
 }
@@ -80,13 +82,36 @@ export interface TabContent {
   flyingAgain: boolean;
 }
 
+/** A moment, as milliseconds since 1970. */
+export type Timestamp = number;
+
+export interface PayloadTimes {
+  soakStartAt: Timestamp | null;
+  calibratedAt: Timestamp | null;
+}
+
+export interface FlightTimes {
+  takeoffAt: Timestamp | null;
+  landingAt: Timestamp | null;
+}
+
+/** What the last saved Pre-flight entry carried. */
+export interface LoggedPre {
+  plannedMinutes: number | null;
+  payload: Checked;
+  soakEndAt: Timestamp | null;
+  calibratedAt: Timestamp | null;
+}
+
 /** One flight's checklist. */
 export interface Checklist {
   tabs: Readonly<Record<ChecklistTab, TabContent>>;
   /** Each log tab as it was at its last Save or Reset. A difference means unsaved changes. */
   baseline: Readonly<Record<LogTab, TabContent>>;
-  /** Payload checks in the last saved Pre-flight entry. Null until Pre-flight is saved. */
-  loggedPayload: Checked | null;
+  payloadTimes: PayloadTimes;
+  flightTimes: FlightTimes;
+  /** What the last saved entries carried. Null until that tab is saved. */
+  logged: { pre: LoggedPre | null; post: FlightTimes | null };
 }
 
 export interface Row {
@@ -101,7 +126,7 @@ export interface Row {
 export interface SaveStamp {
   entryId: string;
   flightId: string;
-  savedAt: string;
+  savedAt: Timestamp;
 }
 
 /** The record made by one Save. A Pre-flight entry includes the Payload rows. */
@@ -110,6 +135,10 @@ export interface Entry extends SaveStamp {
   rows: Row[];
   generalNote: string;
   plannedMinutes: number | null;
+  /** Pre-flight entries only. */
+  payloadTimes: (PayloadTimes & { soakEndAt: Timestamp | null }) | null;
+  /** Post-flight entries only. */
+  flightTimes: FlightTimes | null;
 }
 
 export type SaveResult =
@@ -117,4 +146,9 @@ export type SaveResult =
   | { ok: false; reason: 'rows_incomplete'; rowIds: string[] }
   | { ok: false; reason: 'nothing_changed' };
 
-export type Warning = 'payload_unfinished' | 'calibration_not_logged' | 'pre_flight_not_saved';
+export type Warning =
+  | 'payload_unfinished'
+  | 'calibration_not_logged'
+  | 'pre_flight_not_saved'
+  | 'flight_times_missing'
+  | 'flight_times_not_logged';

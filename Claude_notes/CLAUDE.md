@@ -4,8 +4,8 @@ iPhone and Android checklist app for daily UAV flights (Calypso Monterey Bay). F
 
 ## Status
 - Stack (decided Dec 20): Expo (React Native) + TypeScript, one codebase for iPhone and Android.
-- Decisions and open items are in SPEC.md section 13; two open items (O1, O2) need Rob's answer before build steps 4 and 6. If something new comes up, don't invent an answer; ask Rob, then record it in SPEC.md.
-- Build step 1 (catalog, vehicles config, vehicle filter) is built; steps are in SPEC.md section 14.
+- Decisions and open items are in SPEC.md section 13; open item O1 needs Rob's answer before build step 4 and O2 before step 6. If something new comes up, don't invent an answer; ask Rob, then record it in SPEC.md.
+- Built: step 1 (catalog, vehicles config, vehicle filter) and step 2 (checking, Reset, Save rules, warnings, Flying again). Next: a plan for step 3, timers. All steps are in SPEC.md section 14.
 
 ## Commands
 - Install: npm install
@@ -17,6 +17,8 @@ iPhone and Android checklist app for daily UAV flights (Calypso Monterey Bay). F
 - E2E: maestro test e2e/ (Android emulator on any OS; iOS simulator needs a Mac)
 
 ## How to work here
+- Rob handles all git and GitHub work. Read-only git commands (`git status`, `git diff`, `git log`) are fine. Don't run any `git` or `gh` command that changes something, and don't offer to commit, branch or open a PR. Say what files changed and leave the rest to Rob. This overrides any general instruction about branches or commits.
+- The first version of the app is built directly on `main`. Branches start once that version exists.
 - Plan first: read SPEC.md, write or update PLAN.md, and wait for Rob's OK before building a new feature.
 - Build one acceptance-criteria block at a time, tests first. A feature is done when its acceptance criteria tests pass, typecheck is clean, and you've shown the command output.
 - Keep checklist rules in `src/core/` as pure functions with no UI, storage or network. UI and sync call into core; core never imports them.

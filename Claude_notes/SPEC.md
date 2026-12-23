@@ -80,6 +80,7 @@ Acceptance criteria
 - AC-6.6 Post-flight entries carry no Payload fields.
 - AC-6.7 After New flight, a vehicle switch or a date change, Payload checks and times are unchanged, and the next Pre-flight entry carries the same soak and calibration times.
 - AC-6.8 With a Payload row unchecked, Pre-flight shows a warning and Save is still accepted; the warning goes away when all Payload rows are checked.
+- AC-6.9 Calibrating after Pre-flight is saved shows a reminder and lets Pre-flight be saved again; the new entry carries the calibration and the reminder goes. Pre-flight Reset stays enabled throughout.
 
 ## 7. Pre-flight (Striver Mini on PX4, and custom ArduPilot / PX4 builds)
 Airframe: props (no damage, installed properly); motors (no damage); airframe (no damage); control surfaces (no damage, articulate properly; fixed-wing only).
@@ -151,7 +152,7 @@ Acceptance criteria
 
 ## 10. Notes, Save and the living log
 10.1 Notes: Pre-flight and Post-flight each have a general notes field and a per-item note.
-10.2 Save: allowed when every visible item is checked, or every unchecked item has a note. Payload rows are exempt (section 6). Save stores the entry on the phone at once. Changing something and saving again makes a new entry with its own entry_id and the same flight ID; the latest saved_at is the current one, and earlier rows stay as history (Rob, Dec 22).
+10.2 Save: allowed when every visible item is checked, or every unchecked item has a note. Payload rows are exempt (section 6). Save stores the entry on the phone at once. Changing something and saving again makes a new entry with its own entry_id and the same flight ID; the latest saved_at is the current one, and earlier rows stay as history (Rob, Dec 22). Save does nothing if nothing has changed since the last Save.
 10.3 Sync: when online, the app appends saved entries to a Google Sheet. Synced entries get a gold mark; the tab shows a count still waiting. Failed syncs retry with backoff and never block the checklist.
 10.4 No duplicates: each entry has a UUID `entry_id`. Before appending, the app reads the Sheet's entry_id column and skips IDs already present. This matters because the append call can succeed on Google's side while the phone loses the reply, and a blind retry would add the row twice.
 10.5 Sheet layout:
@@ -165,6 +166,7 @@ Acceptance criteria
 - AC-10.4 Entries saved offline in order A, B, C appear in the Sheet in order A, B, C.
 - AC-10.5 Relabelling an item changes only new rows; old rows and item IDs are untouched.
 - AC-10.6 Saving, changing a check or note, and saving again gives two entries with the same flight_id and phase, different entry_ids, and a later saved_at on the second; the first is unchanged.
+- AC-10.7 Pressing Save again with nothing changed makes no entry.
 
 ## 11. Google account and Sheet
 - Sign-in with any Google account (Rob, Dec 20): the UCSC account is the lab default; personal accounts are for flights with non-UCSC organisations.
@@ -211,6 +213,8 @@ Decided (Rob, Dec 22):
 - D11 GPS-loss action row on the Striver Mini, E400 and custom builds, not the M300.
 - D12 M300 has no flotation, seals or beacon rows, and always shows RTK.
 - D13 Custom toggles cover the six optional gear items only.
+- D14 If Payload is finished after Pre-flight is saved, Pre-flight can be saved again, and a reminder shows while the calibration isn't in the log. This doesn't lock Pre-flight Reset or count as an unsaved change.
+- D15 Save does nothing until something has changed since the last Save, so a double tap can't log twice.
 
 Open, needed by the build step named:
 - O1 (step 4) An ID created one evening and first used the next day carries the wrong date. Suggested: re-date an unused ID when it is first used.
@@ -222,7 +226,7 @@ Open, doesn't block the build:
 
 ## 14. Build order
 1. Core types, catalog, vehicles config and vehicle filter (AC-5.1, 5.2, 5.11, 9.1, 9.2) with unit tests. AC-5.2's restart half is finished in step 5.
-2. Checklist state: check, reset, save rules, Payload warning, Flying again (AC-4.x, 6.8, 8.4, 8.6, 10.1, 10.6).
+2. Checklist state: check, reset, save rules, Payload warning, Flying again (AC-4.x, 6.8, 6.9, 8.4, 8.6, 10.1, 10.6, 10.7).
 3. Timers with injected clock (AC-6.1 to 6.4, 8.1, 8.2, 8.5).
 4. Flight ID, profile codes, New flight and vehicle switch (AC-5.3 to 5.10, 6.7, 8.7).
 5. Local storage and outbox (AC-10.2, 10.4).

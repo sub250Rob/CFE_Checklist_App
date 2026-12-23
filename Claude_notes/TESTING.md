@@ -10,9 +10,9 @@ Goal: every acceptance criterion in SPEC.md has a test that comes back pass or f
    - Reset per tab: Payload, Pre-flight, Fly and Post-flight each clear only their own checks; Setup has no Reset; Reset on one tab leaves every other tab unchanged.
    - Save-before-Reset: log-tab Reset refused while dirty, allowed after Save; Save works with no network.
    - Unchecked-needs-note: Save refused with an unchecked item lacking a note; accepted with a note; whitespace-only note counts as no note; unchecked Payload rows never block Save.
-   - Payload warning: shown while any Payload row is unchecked, gone when all are checked; Save works either way.
+   - Payload warning: shown while any Payload row is unchecked, gone when all are checked; Save works either way. Calibrating after the Pre-flight Save shows a reminder and allows another Save, with Reset still allowed.
    - Payload carry-over: checks and times are unchanged after New flight, a vehicle switch and a date change; the next Pre entry repeats the same times.
-   - Save again: a change after Save makes a second entry with the same flight_id and phase, a new entry_id and a later saved_at; the first entry is unchanged.
+   - Save again: a change after Save makes a second entry with the same flight_id and phase, a new entry_id and a later saved_at; the first entry is unchanged. Save with nothing changed makes no entry.
    - Flying again: hides the cleaned and packed rows and Save works without them; off, they need a check or note; New flight turns it off.
    - New flight and vehicle switch: clear Pre-flight, Fly and Post-flight only; ask first when a log tab has unsaved changes or a takeoff isn't in a Post entry; cancel changes nothing.
    - Flight ID: matches AIRCRAFT-YYMMDD-NN for M300, STRV, E400 and a profile code; same month and day in another year gives a different ID; NN starts at 01 and increments per code; each aircraft keeps its own counter on the same day; counter resets at local midnight (23:59 vs 00:00); counter survives an app restart; an unused number is given out again after a vehicle switch, and a Save or Armed uses it up.
@@ -59,7 +59,7 @@ Goal: every acceptance criterion in SPEC.md has a test that comes back pass or f
 | AC-6.4 | Timer tests: soak-end notification |
 | AC-6.5, 6.6 | Unit: Log entry builder |
 | AC-6.7 | Unit: Payload carry-over |
-| AC-6.8 | Unit: Payload warning |
+| AC-6.8, 6.9 | Unit: Payload warning |
 | AC-8.1, 8.2, 8.5 | Timer tests with a fake clock |
 | AC-8.3 | Unit: Log entry builder |
 | AC-8.4 | Unit: Fly warning |
@@ -69,6 +69,6 @@ Goal: every acceptance criterion in SPEC.md has a test that comes back pass or f
 | AC-10.2, 10.4 | Outbox and sync tests (network-up, ordering, restart) |
 | AC-10.3 | Outbox and sync tests (write-then-fail-then-retry) |
 | AC-10.5 | Unit: Log entry builder (relabel) |
-| AC-10.6 | Unit: Save again |
+| AC-10.6, 10.7 | Unit: Save again |
 | AC-11.1 to 11.3 | Outbox and sync tests: account selection |
 | Whole flow | End-to-end happy path on Android emulator and iOS simulator |

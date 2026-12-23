@@ -51,4 +51,70 @@ export interface CatalogItem {
   appliesTo?: readonly VehicleId[];
   /** Shown only when the vehicle, or its build profile, has this gear. */
   optional?: GearKey;
+  /** Filled in by typing a value, so tapping the row does nothing. */
+  typedIn?: true;
+  /** Hidden on Post-flight while Flying again is on. */
+  hiddenWhenFlyingAgain?: true;
 }
+
+/** The vehicle, plus its build profile if it has one. */
+export interface Aircraft {
+  vehicle: Vehicle;
+  profile?: BuildProfile;
+}
+
+/** The two tabs that have Save. */
+export type LogTab = 'pre' | 'post';
+
+/** Checked rows by item ID. An unchecked row has no key. */
+export type Checked = Readonly<Record<string, true>>;
+
+export interface TabContent {
+  checked: Checked;
+  /** Notes by item ID. A row without a note has no key. */
+  notes: Readonly<Record<string, string>>;
+  generalNote: string;
+  /** Pre-flight only. */
+  plannedMinutes: number | null;
+  /** Post-flight only. */
+  flyingAgain: boolean;
+}
+
+/** One flight's checklist. */
+export interface Checklist {
+  tabs: Readonly<Record<ChecklistTab, TabContent>>;
+  /** Each log tab as it was at its last Save or Reset. A difference means unsaved changes. */
+  baseline: Readonly<Record<LogTab, TabContent>>;
+  /** Payload checks in the last saved Pre-flight entry. Null until Pre-flight is saved. */
+  loggedPayload: Checked | null;
+}
+
+export interface Row {
+  id: string;
+  group: string;
+  label: string;
+  checked: boolean;
+  note: string;
+}
+
+/** What the caller supplies for a Save, so core never reads the clock or makes IDs. */
+export interface SaveStamp {
+  entryId: string;
+  flightId: string;
+  savedAt: string;
+}
+
+/** The record made by one Save. A Pre-flight entry includes the Payload rows. */
+export interface Entry extends SaveStamp {
+  phase: LogTab;
+  rows: Row[];
+  generalNote: string;
+  plannedMinutes: number | null;
+}
+
+export type SaveResult =
+  | { ok: true; checklist: Checklist; entry: Entry }
+  | { ok: false; reason: 'rows_incomplete'; rowIds: string[] }
+  | { ok: false; reason: 'nothing_changed' };
+
+export type Warning = 'payload_unfinished' | 'calibration_not_logged' | 'pre_flight_not_saved';

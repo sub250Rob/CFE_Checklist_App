@@ -284,6 +284,7 @@ export const catalog: readonly CatalogItem[] = [
     tab: 'pre',
     group: 'Plan',
     label: 'Planned mission time, in minutes',
+    typedIn: true,
   },
   {
     id: 'fly.armed',
@@ -308,11 +309,13 @@ export const catalog: readonly CatalogItem[] = [
     tab: 'post',
     group: 'Post-flight',
     label: 'Airframe and props cleaned, salt wiped and dried',
+    hiddenWhenFlyingAgain: true,
   },
   {
     id: 'post.packed',
     tab: 'post',
     group: 'Post-flight',
     label: 'Packed for transport',
+    hiddenWhenFlyingAgain: true,
   },
 ];

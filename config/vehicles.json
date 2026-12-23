@@ -1,0 +1,94 @@
+{
+  "m300": {
+    "name": "DJI M300",
+    "code": "M300",
+    "gear": {
+      "controlSurfaces": false,
+      "tb60": true,
+      "seals": false,
+      "flotation": false,
+      "vendorCommandLink": true,
+      "vendorSensorCheck": true,
+      "sensorBoxes": false,
+      "visionSensors": true,
+      "adsbOut": false,
+      "airsense": true,
+      "recoveryBeacon": false,
+      "rfd": false,
+      "elrs": false,
+      "payloadControl": false,
+      "liveCamera": true,
+      "rtk": true,
+      "gpsLossAction": false
+    }
+  },
+  "striver_mini": {
+    "name": "Striver Mini",
+    "code": "STRV",
+    "gear": {
+      "controlSurfaces": true,
+      "tb60": false,
+      "seals": true,
+      "flotation": true,
+      "vendorCommandLink": false,
+      "vendorSensorCheck": false,
+      "sensorBoxes": true,
+      "visionSensors": false,
+      "adsbOut": true,
+      "airsense": false,
+      "recoveryBeacon": true,
+      "rfd": true,
+      "elrs": true,
+      "payloadControl": false,
+      "liveCamera": false,
+      "rtk": false,
+      "gpsLossAction": true
+    }
+  },
+  "e400": {
+    "name": "Event 38 E400",
+    "code": "E400",
+    "gear": {
+      "controlSurfaces": true,
+      "tb60": false,
+      "seals": true,
+      "flotation": true,
+      "vendorCommandLink": true,
+      "vendorSensorCheck": true,
+      "sensorBoxes": false,
+      "visionSensors": false,
+      "adsbOut": true,
+      "airsense": false,
+      "recoveryBeacon": true,
+      "rfd": false,
+      "elrs": false,
+      "payloadControl": true,
+      "liveCamera": true,
+      "rtk": false,
+      "gpsLossAction": true
+    }
+  },
+  "custom": {
+    "name": "Custom multirotor",
+    "code": null,
+    "gear": {
+      "controlSurfaces": false,
+      "tb60": false,
+      "seals": true,
+      "flotation": true,
+      "vendorCommandLink": false,
+      "vendorSensorCheck": false,
+      "sensorBoxes": true,
+      "visionSensors": false,
+      "adsbOut": "toggle",
+      "airsense": false,
+      "recoveryBeacon": true,
+      "rfd": "toggle",
+      "elrs": "toggle",
+      "payloadControl": "toggle",
+      "liveCamera": "toggle",
+      "rtk": "toggle",
+      "gpsLossAction": true
+    }
+  }
+}

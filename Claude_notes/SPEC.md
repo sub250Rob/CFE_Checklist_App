@@ -174,6 +174,7 @@ Acceptance criteria
 - AC-10.5 Relabelling an item changes only new rows; old rows and item IDs are untouched.
 - AC-10.6 Saving, changing a check or note, and saving again gives two entries with the same flight_id and phase, different entry_ids, and a later saved_at on the second; the first is unchanged.
 - AC-10.7 Pressing Save again with nothing changed makes no entry.
+- AC-10.8 If storing any part of a Save fails, nothing of it is stored and the failure is reported.
 
 ## 11. Google account and Sheet
 - Sign-in with any Google account (Rob, Dec 20): the UCSC account is the lab default; personal accounts are for flights with non-UCSC organisations.
@@ -182,16 +183,18 @@ Acceptance criteria
 - The iPhone and Android clients belong to one Google Cloud project, so a pilot who changes phone type should still find their Sheet (check by hand in step 8). The project must be set to "In production": in Testing status, sign-ins expire after 7 days.
 - Switching account or Sheet never moves or drops entries already waiting to sync: each queued entry keeps the account and Sheet it was saved under.
 - If UCSC's Google admin blocks the app, sign-in fails with a clear message and the personal account still works.
+- Entries saved before any Sheet is connected wait, and go to the first Sheet connected (Rob, Dec 22).
 - First use of an account: create a new Sheet with the two tabs and headers, or reconnect to one the app made earlier (after a reinstall or on a new phone).
 
 Acceptance criteria
 - AC-11.1 Signing in with a second Google account and choosing its Sheet sends new entries there; entries queued before the switch still go to the Sheet they were saved under.
 - AC-11.2 A refused sign-in (for example blocked by the UCSC admin) shows an error and leaves the other account usable.
 - AC-11.3 On a fresh install, signing in to an account that already has an app-made Sheet offers that Sheet, and choosing it adds new rows to it without changing the old ones.
+- AC-11.4 Entries saved with no Sheet connected go to the first Sheet connected; entries that already have a Sheet keep it.
 
 ## 12. Non-functional
 - Works fully offline except sync.
-- All state survives app kill and relaunch.
+- All state survives app kill and relaunch. Every change is stored as it happens. A Save stores the entry, the used flight number and the tab's saved mark together or not at all, and a failed store is reported, never shown as saved.
 - Taps respond with no extra delay.
 
 ## 13. Decisions and remaining notes
@@ -227,6 +230,8 @@ Decided (Rob, Dec 22):
 - D18 An unused flight ID takes the date it is first used, not the date New flight was pressed.
 - D19 Once a Post-flight entry has a landing time, Armed can't be checked again under that flight ID; the app offers New flight.
 - D20 A build profile's name and gear can change at any time. Its code can change until it is first used in a flight ID, then it's fixed. No deleting in v1.
+- D21 Entries saved before any Google Sheet is connected wait on the phone and go to the first Sheet connected.
+- D22 Entries stay on the phone after syncing; v1 has no delete. If the stored checklist can't be read, the app starts blank, says so and keeps the bad copy.
 
 Open, needed by the build step named:
 - O10 (step 8) Reinstalling the app on a day already flown starts that day's numbers at 01 again. Decide in step 8 whether to read the used IDs from the Sheet.
@@ -241,8 +246,8 @@ Open, doesn't block the build:
 2. Checklist state: check, reset, save rules, Payload warning, Flying again (AC-4.x, 6.8, 6.9, 8.4, 8.6, 10.1, 10.6, 10.7).
 3. Timers with injected clock, soak notification, and times in entries (AC-6.1 to 6.6, 6.10, 8.1 to 8.3, 8.5, 8.8, 8.9).
 4. Flight ID, profile codes, New flight and vehicle switch (AC-5.3 to 5.10, 5.12, 5.13, 6.7, 8.7, 8.10).
-5. Local storage and outbox (AC-10.2, 10.4).
-6. Sheet row builder and Sheets sync with fake client (AC-10.3, 10.5, 11.x; the Sheet columns for AC-6.5, 6.6 and 8.3).
+5. Local storage and outbox (stored half of AC-10.2, 10.4 and 11.1; AC-10.8, 11.4; restart halves of AC-5.2, 5.3, 6.3 and 8.1).
+6. Sheet row builder and Sheets sync with fake client (AC-10.2 to 10.5, 11.x; the Sheet columns for AC-6.5, 6.6 and 8.3).
 7. UI tabs and theme, component tests for the tab flow.
 8. Google sign-in and real Sheet, tested by hand on the phone. Needs a development build; Google sign-in doesn't run in Expo Go.
 9. E2E flow on an Android emulator, then the iOS simulator on a Mac.

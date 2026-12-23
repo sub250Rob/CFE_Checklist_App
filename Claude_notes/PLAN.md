@@ -1,106 +1,85 @@
-# PLAN: build step 4, flight IDs, build profiles, New flight and switching aircraft
+# PLAN: build step 5, saving on the phone and the outbox
 
-Status: approved by Rob and built Dec 22, 2026, with the suggested answer to both questions (now D19 and D20 in SPEC.md).
-Spec: SPEC.md sections 5, 6, 8 and 14 (step 4). Steps 1 to 3 are built.
+Status: approved by Rob and built Dec 22, 2026; the iPhone check is still to do. Approved with the suggested answer to both questions (the first is now D21 in SPEC.md).
+Spec: SPEC.md sections 10, 11, 12 and 14 (step 5). Steps 1 to 4 are built.
 
 ## What this step delivers
-Steps 1 to 3 handle one flight's checklist. This step adds what sits around it: which aircraft is chosen, the flight's ID, the custom build profiles, and moving on to the next flight. Still no screens or storage.
-
-Already settled: an unused ID takes the date it is first used, not the date you pressed New flight (your answer to O1, now D18 in SPEC.md).
+- Everything the app remembers is stored on the phone, so closing the app, a dead battery or a restart loses nothing: the checklist, timers, chosen aircraft, flight numbers and build profiles.
+- The outbox: every saved entry is stored in order, along with which Sheet it belongs to and whether it has been synced. Step 6 sends them.
 
 ## Questions for Rob (both answered: as suggested)
-1. **Arming again without pressing New flight (O8).** You land, save Post-flight, swap batteries and forget New flight. If you clear Fly and check Armed again, the second flight goes in the log under the first flight's ID, and its times take over as the current ones.
-   - Suggested: once a Post-flight entry has a landing time, Armed can't be checked again under that ID. The app offers New flight instead. This holds the rule that a flight is one takeoff to one landing.
-   - Alternative: allow it, and rely on remembering New flight.
-2. **Changing a build profile later (O9).** Builds change, and the spec only covers creating a profile.
-   - Suggested: the name and gear toggles can be changed at any time. The 4-character code can be changed until the profile's first flight, then it's fixed, because old flight IDs contain it. No deleting in v1: a profile made by mistake can be renamed and reused until it has flown.
-   - Alternative: profiles can't be changed at all. A changed build needs a new profile with a new code.
+1. **Entries saved before a Google Sheet is connected (O11).** The spec says each entry keeps the account and Sheet it was saved under, but on a new phone you may fly before signing in.
+   - Suggested: Save works anyway. Those entries wait, and go to the first Sheet you connect.
+   - Alternative: ask which Sheet they belong to when you connect one. Safer if the first account you sign in with might not be the right one for those flights, but it's an extra screen.
+2. **A first try on your iPhone.** So far nothing has run on a phone. The tests here use a real database on the Mac, but not the phone's own.
+   - Suggested: at the end of this step, replace Expo's placeholder page with a small check page, to be removed in step 7. You open it in the Expo Go app, tap a few times, close it fully and reopen it to see that everything is still there. It takes a few minutes, and would find a phone problem now rather than under all of step 7. If the App Store version of Expo Go doesn't support this Expo release yet, we skip it.
+   - Alternative: wait for the real screens in step 7.
 
 The rest of this plan uses the suggested answers.
 
 ## Acceptance criteria covered
 | Criterion | In this step |
 | --- | --- |
-| AC-5.3, 5.6 Numbers start at 01 each day, separately for each aircraft | Full; surviving a restart comes with storage in step 5 |
-| AC-5.4 Pre- and post-flight entries share the flight ID | Full |
-| AC-5.5 Every ID matches the pattern | Full |
-| AC-5.7 A profile code already in use is refused | Rule and message; the form comes in step 7 |
-| AC-5.8 New flight keeps the aircraft, clears three tabs, leaves Payload | Full, except the button |
-| AC-5.9 Ask first when something is unsaved | When to ask, and that nothing changes until you confirm; the prompt comes in step 7 |
-| AC-5.10 A mis-tap doesn't use up a number | Full |
-| AC-6.7 Payload carries over, and the next entry repeats its times | Full |
-| AC-8.7 New flight turns Flying again off | Full |
-
-If you approve, I'll add criteria to SPEC.md for D18 and your two answers.
+| AC-5.2 A build profile shows the same rows after a restart | Full; finishes the half left from step 1 |
+| AC-5.3 Flight numbers carry on after a restart | Full |
+| AC-6.3, 8.1 Timers are right after a relaunch | Full; finishes the half left from step 3 |
+| AC-10.2 Saving in airplane mode stores the entry | Storing it; syncing when the network returns is step 6 |
+| AC-10.4 Entries saved in order A, B, C stay in that order | The order in the outbox; the order in the Sheet is step 6 |
+| AC-11.1 Queued entries keep the Sheet they were saved under | The stored half; sending them is step 6 |
+| Section 12: all state survives closing and relaunching | Full |
 
 ## Rules this plan fixes
 The spec leaves these details open. Approving the plan approves them.
+- **Every change is stored as it happens**, not on a timer or when the app closes. Phones close apps without warning.
+- **A Save is all or nothing.** The entry, the used flight number and the "saved" mark on the tab are stored in one go. If the app dies halfway, either all of it happened or none of it did.
+- **If the phone can't store something**, for example because it is full, the app says so. A Save that failed is never shown as saved, and you can try again.
+- **Entries stay on the phone after syncing**, with their gold mark. They are small, and they act as a backup if a Sheet is deleted. v1 has no delete.
+- **If the stored checklist can't be read**, the app starts with a blank one and tells you, and keeps the unreadable copy rather than wiping it. Entries are stored separately and aren't affected.
+- **Gear comes from the current app version.** After an update that changes an aircraft's gear, a flight in progress shows the new rows.
 
-**Flight ID**
-- Until it is used, the ID on screen is a preview: today's date and the next free number. The first successful Save or Armed makes it permanent, and it stays the same for that flight, even past midnight.
-- A refused Save doesn't use up a number.
-- Unchecking Armed after an aborted start keeps the ID. The number stays used, and re-arming continues the same flight.
-- If you save Pre-flight one evening and fly the next morning, the ID keeps the evening's date, because the Save already used it.
-
-**New flight and switching aircraft**
-- Tapping the aircraft that's already chosen does nothing.
-- Choosing Custom means choosing a build profile. Going from one profile to another counts as switching aircraft.
-- The app also asks first when a landing time isn't logged yet, meaning Landed was tapped after the Post-flight Save. The spec only mentions the takeoff, but New flight would lose the landing time too. The same goes for unchecking Armed and Fly Reset.
-- A calibration that isn't in the log yet doesn't make it ask, since Payload isn't cleared. That follows D14.
-
-**Build profiles**
-- The code is suggested from the first four letters or digits of the name, in capitals: "Hex v2" gives HEXV. A shorter name fills in what it can, and you type the rest.
-- If the suggested code is taken, the app says which aircraft or profile has it, and you change it. It doesn't invent another.
-- A profile needs a name, and two profiles can't share one, ignoring capitals.
-- Changing the gear on the profile you're flying updates the rows straight away and doesn't start a new flight.
+## New library
+`expo-sqlite`, Expo's own package for SQLite, the database built into both kinds of phone. It works in Expo Go. I chose it over simple key-value storage because a Save has to store several things in one go.
 
 ## Files
 | File | Holds |
 | --- | --- |
-| `src/core/flightId.ts` | Building an ID, and finding the next free number |
-| `src/core/profiles.ts` | Suggesting a code, and creating and changing profiles, with the reason when refused |
-| `src/core/appState.ts` | Everything the app remembers: the chosen aircraft, the flight and its ID, the checklist, the profiles and the numbers used |
-| `src/core/checklist.ts` | Changes: clear a flight while keeping Payload, and the landing-time rule above |
-| `src/core/types.ts` | New types, and the aircraft and profile names on `Entry` |
-| Tests | `flightId.test.ts`, `profiles.test.ts` and `appState.test.ts` (new), `checklist.test.ts` (extended) |
+| `src/storage/store.ts` | All storing and loading: the app's state, the entries and the outbox |
+| `src/storage/db.ts` | The few database operations the store needs, so tests can swap the database |
+| `src/storage/expoDb.ts` | The only file that uses `expo-sqlite` |
+| `src/storage/__tests__/store.test.ts` | Tests against a real SQLite database, using the one built into Node |
+| `App.tsx` | The temporary check page (question 2) |
 
-## Functions the screens will use
+The database has two tables: one holding the app's state, and one with a row per entry, in the order saved. It carries a version number so later app versions can upgrade it.
+
+## Functions
 | Function | Does |
 | --- | --- |
-| `newAppState()` | First launch: no aircraft, no profiles, nothing used |
-| `chooseAircraft(state, vehicle, profile?)` | Switches aircraft, clearing the flight and leaving Payload |
-| `newFlight(state)` | Same aircraft, next ID, cleared flight |
-| `mustAskFirst(state)` | Whether either of those would lose something |
-| `currentFlightId(state, now)` | The permanent ID, or the preview |
-| `tapRow(state, row, now)` | `toggleRow` from step 2, plus using up the ID when Armed is checked |
-| `save(state, tab, entryId, now)` | `saveTab` from step 2, plus using up the ID and putting it on the entry |
-
-`chooseAircraft` and `newFlight` don't ask by themselves. The screen calls `mustAskFirst`, shows the prompt, and only goes ahead if you confirm.
-
-Each entry now also records the aircraft and profile names as they were when saved, so renaming a profile never changes old entries. The Sheet needs both in step 6.
+| `openStore(db, vehicles)` | Creates the tables on first use |
+| `load()` | The stored state, a new one on first launch, or a new one marked "unreadable" |
+| `saveState(state)` | After every change |
+| `saveEntry(state, entry, sheet)` | After a Save: the entry and the state together. `sheet` is empty if none is connected |
+| `entries()`, `waiting()` | All entries, and the ones not yet synced, oldest first |
+| `markSynced(entryId, time)` | Used by step 6 |
+| `connectSheet(sheet)` | Gives waiting entries that have no Sheet this one (question 1) |
 
 ## Tests to write first
-Dates are made up, so no test waits for midnight.
-1. The four example IDs in the spec come out exactly, and every ID matches the pattern. The same month and day in another year gives a different ID. (AC-5.5)
-2. The first flight is 01 and the next is 02. 23:59 and 00:00 fall on different days, and the new day starts at 01. (AC-5.3)
-3. The M300 and E400 each start at 01 on the same day, and so do two profiles. (AC-5.6)
-4. Choosing E400, then M300, then E400 again gives the same E400 number. After a Save it is one higher, and the same after Armed. (AC-5.10)
-5. A refused Save leaves the number unused. An aborted start keeps the ID.
-6. New flight pressed at 21:00 and first used at 07:00 gets the morning's date and number 01. (D18)
-7. A flight armed at 23:50 and saved at 00:20 has one ID on both entries. (AC-5.4)
-8. New flight keeps the aircraft and Payload, and clears the other three tabs, the flight times and Flying again. The next Pre-flight entry repeats the calibration times. (AC-5.8, 6.7, 8.7)
-9. The Fly warning is back after New flight, because the new flight has no saved Pre-flight.
-10. It must ask first with an unsaved change on Pre-flight, one on Post-flight, a takeoff that isn't logged and a landing that isn't logged. It doesn't ask when all is saved, or when only the calibration isn't logged. (AC-5.9)
-11. Armed is refused once a landing is logged under the ID, and works after New flight. (O8)
-12. Suggested codes: "Hex v2" gives HEXV, "X-8 long" gives X8LO, "Hex" gives HEX.
-13. A code is refused when it is taken by a profile or by M300, STRV or E400, is too short, or has other characters. A free code is accepted. (AC-5.7)
-14. Changing a profile's gear changes its rows. Its code can be changed before the first flight and not after. (O9)
-15. A renamed profile leaves the name on old entries as it was.
+"Reopened" means a new store on the same database file, as after closing the app.
+1. First launch gives a blank state with no aircraft and nothing waiting.
+2. A half-finished flight comes back exactly as it was when reopened: checks, notes, planned time, aircraft, flight ID and Payload.
+3. A soak and a flight timer started before closing show the right time when reopened 20 minutes later. (AC-6.3, 8.1)
+4. A custom profile shows the same rows when reopened, and the next flight number carries on. (AC-5.2, 5.3)
+5. Entries A, B, C come back in that order when reopened, even if the phone's clock moved backwards between them. (AC-10.4)
+6. An entry comes back exactly as saved, and later changes to the checklist or a profile name don't alter it.
+7. If storing the entry fails, the state isn't stored either, and the reverse. The error reaches the caller.
+8. The same entry can't be stored twice.
+9. Marking B synced leaves A and C waiting, in order, and B still in the full list. This holds when reopened.
+10. Entries keep the Sheet they were saved under when a second Sheet is connected. (AC-11.1)
+11. Entries with no Sheet get the first one connected, and only those. (O11)
+12. Unreadable state gives a blank one marked "unreadable", keeps the bad copy, and leaves the entries alone. The same goes for state written by a newer app version.
+13. A gear change in the config shows up in a stored flight when reopened.
 
 ## Done when
-The tests above pass, breaking the code on purpose is caught by a test, the full suite, `npx tsc --noEmit`, `npx eslint .` and a trial bundle for both phones are clean, and the output has been shown to Rob.
+The tests above pass, breaking the code on purpose is caught by a test, the full suite, `npx tsc --noEmit`, `npx eslint .` and a trial bundle for both phones are clean, and the output has been shown to Rob. If you agree to question 2, the check page has also been tried on your iPhone.
 
 ## Not in this step
-Storage (step 5), Sheet rows (step 6), and the screens and prompts (step 7).
-
-Known limit: used numbers live on the phone. If the app is deleted and reinstalled on a day you've already flown, that day's numbers start at 01 again. Step 8 could avoid this by reading the IDs already in the Sheet, so I'll raise it there.
+Sending anything to Google, retries, and noticing when the network returns (step 6). The real screens, the waiting count, gold marks and error messages (step 7). Signing in and choosing a Sheet (step 8).

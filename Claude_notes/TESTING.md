@@ -73,5 +73,6 @@ Goal: every acceptance criterion in SPEC.md has a test that comes back pass or f
 | AC-10.3 | Outbox and sync tests (write-then-fail-then-retry) |
 | AC-10.5 | Unit: Log entry builder (relabel) |
 | AC-10.6, 10.7 | Unit: Save again |
-| AC-11.1 to 11.3 | Outbox and sync tests: account selection |
+| AC-10.8 | Storage tests on a real SQLite database (Node's built-in one) |
+| AC-11.1 to 11.4 | Outbox and sync tests: account selection |
 | Whole flow | End-to-end happy path on Android emulator and iOS simulator |

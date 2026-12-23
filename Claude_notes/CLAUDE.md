@@ -5,7 +5,7 @@ iPhone and Android checklist app for daily UAV flights (Calypso Monterey Bay). F
 ## Status
 - Stack (decided Dec 20): Expo (React Native) + TypeScript, one codebase for iPhone and Android.
 - Decisions and open items are in SPEC.md section 13; open item O2 needs Rob's answer before build step 6. If something new comes up, don't invent an answer; ask Rob, then record it in SPEC.md.
-- Built: step 1 (catalog, vehicles config, vehicle filter), step 2 (checking, Reset, Save rules, warnings, Flying again), step 3 (soak and flight timers, soak notification, times in entries) and step 4 (flight IDs, build profiles, New flight, switching aircraft). Next: a plan for step 5, local storage and the outbox. All steps are in SPEC.md section 14.
+- Built: step 1 (catalog, vehicles config, vehicle filter), step 2 (checking, Reset, Save rules, warnings, Flying again), step 3 (soak and flight timers, soak notification, times in entries), step 4 (flight IDs, build profiles, New flight, switching aircraft) and step 5 (local storage and the outbox). `App.tsx` is a temporary phone-check page until step 7. Next: a plan for step 6, Sheet rows and sync, which needs Rob's answer to O2. All steps are in SPEC.md section 14.
 
 ## Commands
 - Install: npm install
@@ -30,6 +30,7 @@ iPhone and Android checklist app for daily UAV flights (Calypso Monterey Bay). F
 - Which gear each aircraft carries lives in `config/vehicles.json`. Change gear there, never by hard-coding vehicle checks in components.
 - Item IDs (like `pre.power.packs_charged`) are permanent once logged. Change labels freely; never reuse or rename an ID.
 - Never read or commit Google OAuth client secrets or tokens. They live outside the repo.
+- If the stored shape of `AppState` changes, raise `STATE_VERSION` in `src/storage/store.ts` and teach it to read the old shape, or phones lose their stored checklist on update.
 - Payload is cleared only by Payload Reset. New flight, a vehicle switch and a new day must leave it alone (SPEC.md section 6).
 - The app only uses Sheets it created (`drive.file`). Don't add a file picker or a wider scope.
 - Style is three tones only: navy, cream, gold. No other colours, including for errors or disabled states (use opacity and gold outlines).

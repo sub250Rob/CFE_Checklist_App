@@ -78,5 +78,7 @@ Goal: every acceptance criterion in SPEC.md has a test that comes back pass or f
 | AC-10.8 | Storage tests on a real SQLite database (Node's built-in one) |
 | AC-11.1 to 11.4 | Outbox and sync tests: account selection |
 | AC-11.5 | Storage tests; component test for the button (`src/ui/__tests__/syncing.test.tsx`) |
+| AC-11.1 to 11.4, 11.6 on screen | Component tests: `connecting.test.tsx`; Unit: Flight ID (numbers read from a Log Sheet) |
+| Google's requests and answers | `googleSheets.test.ts` (a stand-in for `fetch`), `googleAccount.test.ts` (a stand-in for the sign-in library) |
 | D28, D29 | Component tests: `history.test.tsx`, `scrolling.test.tsx`. Keyboard and scrolling are also checked by hand on a phone |
 | Whole flow | End-to-end happy path on Android emulator and iOS simulator |

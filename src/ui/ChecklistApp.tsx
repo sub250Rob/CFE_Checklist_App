@@ -5,6 +5,7 @@ import { currentAircraft } from '../core/appState';
 import { tabRows } from '../core/checklist';
 import { soakRemaining } from '../core/timers';
 import type { AppState, ChecklistTab, Timestamp } from '../core/types';
+import { Grid } from './drawings/Grid';
 import { countdown } from './format';
 import type { Question } from './parts/ConfirmBox';
 import { ConfirmBox } from './parts/ConfirmBox';
@@ -72,7 +73,8 @@ export function ChecklistApp({ session }: { session: Session }) {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.app} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView style={styles.app} behavior={Platform.OS === 'ios' ? undefined : 'height'}>
+      <Grid />
       {view.problem !== null && <Notice text={view.problem} />}
       {/* All tabs stay open, so each keeps its place when you come back to it. */}
       {TABS.map(({ name }) => (

@@ -5,12 +5,14 @@ import { changeProfile, chooseAircraft, createProfile, currentFlightId, newFligh
 import type { AppState, BuildProfile, Vehicle } from '../../core/types';
 import { toggleableGear } from '../../core/visibleItems';
 import type { TabProps } from '../ChecklistApp';
+import { AircraftIcon } from '../drawings/AircraftIcon';
 import { Button } from '../parts/Button';
 import { Corners } from '../parts/Corners';
 import { Notice } from '../parts/Notice';
 import { Page } from '../parts/Page';
 import { Words } from '../parts/Words';
 import { startOver } from '../startOver';
+import { GOLD } from '../theme';
 import { History } from './History';
 import { LogSheet } from './LogSheet';
 import { ProfileForm } from './ProfileForm';
@@ -36,11 +38,23 @@ export function Setup(props: TabProps & { active: boolean }) {
       {unreadable && <Notice text="The stored checklist could not be read, so the app started blank. Saved entries are not affected." />}
       <Corners>
         <Words gold>Flight</Words>
-        <Words big>{currentFlightId(state, now) ?? 'Choose an aircraft'}</Words>
+        <View style={styles.flight}>
+          <Words big>{currentFlightId(state, now) ?? 'Choose an aircraft'}</Words>
+          {chosen && <AircraftIcon id={chosen.vehicle.id} color={GOLD} />}
+        </View>
       </Corners>
       {Object.values(session.vehicles).map((vehicle) => {
         const isChosen = chosen?.vehicle.id === vehicle.id;
-        return <Button key={vehicle.id} label={vehicle.name} filled={isChosen} selected={isChosen} onPress={() => choose(vehicle)} />;
+        return (
+          <Button
+            key={vehicle.id}
+            label={vehicle.name}
+            aircraft={vehicle.id}
+            filled={isChosen}
+            selected={isChosen}
+            onPress={() => choose(vehicle)}
+          />
+        );
       })}
       {(customChosen || lookingAtProfiles) && (
         <Profiles
@@ -114,6 +128,7 @@ function Profiles({ session, state, onChoose }: ProfilesProps) {
 }
 
 const styles = StyleSheet.create({
+  flight: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   profiles: { gap: 10, paddingLeft: 12 },
   profile: { flexDirection: 'row', gap: 10 },
 });

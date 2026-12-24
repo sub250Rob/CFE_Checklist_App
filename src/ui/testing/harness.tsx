@@ -6,6 +6,7 @@ import type { Notifier } from '../../notifications/soakAlert';
 import type { Sheet } from '../../storage/store';
 import { openStore } from '../../storage/store';
 import { openNodeDb } from '../../storage/testing/nodeDb';
+import { fakeAccount } from '../../sync/testing/fakeAccount';
 import { fakeSheets } from '../../sync/testing/fakeSheets';
 import { ChecklistApp } from '../ChecklistApp';
 import { createSession } from '../session';
@@ -18,8 +19,11 @@ export const NOW = Date.parse('2026-12-22T17:00:00Z');
 // Counts on across reopening, so no two entries share an ID.
 let ids = 0;
 
-/** Opens the real screens on a database in memory. Pass an earlier database to reopen the app. */
-export async function openApp(db = openNodeDb(':memory:'), sheet: Sheet | null = null, google = fakeSheets()) {
+/**
+ * Opens the real screens on a database in memory. Pass an earlier database to reopen the app.
+ * `sheet` is connected first; null disconnects, and leaving it out keeps what the database has.
+ */
+export async function openApp(db = openNodeDb(':memory:'), sheet?: Sheet | null, google = fakeSheets(), account = fakeAccount(sheet?.account)) {
   const notifier = {
     allowed: jest.fn(async () => true),
     schedule: jest.fn<Promise<void>, Parameters<Notifier['schedule']>>(async () => {}),
@@ -27,6 +31,8 @@ export async function openApp(db = openNodeDb(':memory:'), sheet: Sheet | null =
   };
   const vehicles = parseVehicles(fixture);
   const store = openStore(db, vehicles);
+  if (sheet) store.connect({ ...sheet, name: 'Calypso flight log' }, store.load().state);
+  if (sheet === null) store.setAccount(null);
   const session = createSession({
     store,
     vehicles,
@@ -34,14 +40,14 @@ export async function openApp(db = openNodeDb(':memory:'), sheet: Sheet | null =
     now: Date.now,
     newId: () => `id-${Date.now()}-${++ids}`,
     client: google.client,
+    google: account.google,
     setTimer: (run, ms) => {
       const timer = setTimeout(run, ms);
       return () => clearTimeout(timer);
     },
-    sheet,
   });
   const { unmount } = await render(<ChecklistApp session={session} />);
-  return { db, store, session, notifier, google, close: unmount };
+  return { db, store, session, notifier, google, account, close: unmount };
 }
 
 export const button = (name: string | RegExp) => screen.getByRole('button', { name });

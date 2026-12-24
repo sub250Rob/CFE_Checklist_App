@@ -2,10 +2,13 @@ import { save } from '../core/appState';
 import type { AppState, LogTab, SaveResult, Timestamp, Vehicles } from '../core/types';
 import type { Notifier } from '../notifications/soakAlert';
 import { updateSoakAlert } from '../notifications/soakAlert';
-import type { Sheet, Store, StoredEntry } from '../storage/store';
-import type { SheetsClient } from '../sync/sheetsClient';
+import type { Connection, Sheet, Store, StoredEntry } from '../storage/store';
+import type { GoogleAccount } from '../sync/googleAccount';
+import type { GoogleSheets, LogSheetFile } from '../sync/sheetsClient';
 import type { Attention, SyncerParts } from '../sync/syncer';
 import { createSyncer } from '../sync/syncer';
+import { createConnecting } from './connecting';
+import { notStored, wordsOf } from './errorWords';
 
 export interface Services {
   store: Store;
@@ -14,14 +17,13 @@ export interface Services {
   now: () => Timestamp;
   /** A new UUID for each entry. */
   newId: () => string;
-  client: SheetsClient;
+  client: GoogleSheets;
+  google: GoogleAccount;
   setTimer: SyncerParts['setTimer'];
-  /** The connected Log Sheet. Null until build step 8 can connect one. */
-  sheet: Sheet | null;
 }
 
 /** What the screens show. */
-export interface View {
+export interface View extends Connection {
   state: AppState;
   /** Every entry on the phone, oldest first. */
   entries: StoredEntry[];
@@ -31,6 +33,10 @@ export interface View {
   unreadable: boolean;
   /** Log Sheets that can't take their entries until the pilot does something. */
   attention: Attention[];
+  /** The account's Log Sheets, while the pilot is choosing one. */
+  choices: (LogSheetFile & { createdAt: Timestamp })[] | null;
+  /** True while connecting waits for Google or for the sign-in screen. */
+  busy: boolean;
 }
 
 export type SaveOutcome = { ok: true } | Extract<SaveResult, { ok: false }> | { ok: false; reason: 'not_stored' };
@@ -38,20 +44,21 @@ export type SaveOutcome = { ok: true } | Extract<SaveResult, { ok: false }> | { 
 const NOT_SET = 'The soak is running, but its alert could not be set. Watch the countdown.';
 const NOT_CANCELLED = 'The soak alert could not be cancelled, so it may still sound.';
 
-function notStored(error: unknown): string {
-  return `The phone couldn't store that, so it isn't saved. (${wordsOf(error)})`;
-}
-
-function wordsOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export type Session = ReturnType<typeof createSession>;
 
 /** The running app: every change goes through here, is stored, and only then shown. */
-export function createSession({ store, vehicles, notifier, now, newId, client, setTimer, sheet }: Services) {
+export function createSession({ store, vehicles, notifier, now, newId, client, google, setTimer }: Services) {
   const { state, unreadable } = store.load();
-  let view: View = { state, entries: store.entries(), problem: null, unreadable, attention: [] };
+  let view: View = {
+    state,
+    entries: store.entries(),
+    problem: null,
+    unreadable,
+    attention: [],
+    ...store.connection(),
+    choices: null,
+    busy: false,
+  };
   const listeners = new Set<() => void>();
 
   const show = (changes: Partial<View>) => {
@@ -79,7 +86,6 @@ export function createSession({ store, vehicles, notifier, now, newId, client, s
   return {
     vehicles,
     now,
-    sheet,
     view: () => view,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -106,8 +112,13 @@ export function createSession({ store, vehicles, notifier, now, newId, client, s
     /** Sends what is waiting. */
     sync,
 
+    /** False in a copy of the app that can't sign in to Google. */
+    canSignIn: google.available,
+    ...createConnecting({ store, client, google, view: () => view, show, sync }),
+
     /** Gives a stuck Log Sheet's waiting entries to the connected one, and sends them. */
     sendToCurrent(from: Sheet): void {
+      const { sheet } = view;
       if (sheet === null) return;
       try {
         store.moveWaiting(from, sheet);
@@ -123,6 +134,7 @@ export function createSession({ store, vehicles, notifier, now, newId, client, s
       const result = save(view.state, tab, newId(), now());
       if (!result.ok) return result;
       const { state: next, entry } = result;
+      const { sheet } = view;
       try {
         store.saveEntry(next, entry, sheet);
       } catch (error) {

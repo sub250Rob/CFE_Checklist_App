@@ -28,7 +28,8 @@ test('a saved entry syncs by itself, gets its gold mark, and stops counting as w
   expect(screen.getByText('Saved 09:00, synced \u2713')).toBeOnTheScreen();
   expect(google.inspections(lab)).toHaveLength(1);
   await goTo('Setup');
-  expect(screen.getByText('Log Sheet: lab')).toBeOnTheScreen();
+  expect(screen.getByText('Log Sheet: Calypso flight log')).toBeOnTheScreen();
+  expect(screen.getByText('Google account: lab')).toBeOnTheScreen();
   expect(screen.getByText('Nothing waiting to sync')).toBeOnTheScreen();
 });
 
@@ -72,7 +73,7 @@ describe('AC-11.5: entries stuck on a Log Sheet that cannot be used', () => {
 
   test('are named with the reason, and one button sends them on after asking', async () => {
     const { google, store } = await stuck();
-    expect(screen.getByRole('alert')).toHaveTextContent("2 entries are stuck. Their Log Sheet (lab) was deleted, or this account can't open it.");
+    expect(screen.getByRole('alert')).toHaveTextContent("2 entries are stuck. Their Log Sheet (lab) was deleted, or this account can't change it.");
     expect(screen.getByText('E400-261222-01 Pre-flight, 09:00')).toBeOnTheScreen();
     expect(screen.getByText('E400-261222-02 Pre-flight, 09:00')).toBeOnTheScreen();
     await press(button('Send them to the current Log Sheet'));

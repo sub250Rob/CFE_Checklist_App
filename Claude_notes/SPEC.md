@@ -194,6 +194,7 @@ Acceptance criteria
 - AC-11.3 On a fresh install, signing in to an account that already has an app-made Sheet offers that Sheet, and choosing it adds new rows to it without changing the old ones.
 - AC-11.4 Entries saved with no Sheet connected go to the first Sheet connected; entries that already have a Sheet keep it.
 - AC-11.5 Entries waiting for an unusable Sheet are shown as stuck. Confirming the button sends them, in order, to the current Sheet; cancelling changes nothing, and entries already synced stay as they were.
+- AC-11.6 After connecting a Log Sheet that holds E400-261222-02, the next E400 flight that day is 03. A higher number already used on the phone stays, and other aircraft and days are not affected.
 
 ## 12. Non-functional
 - Works fully offline except sync.
@@ -242,9 +243,12 @@ Decided (Rob, Dec 22):
 - D27 Payload Reset asks first once the soak has started.
 - D28 A read-only History page lists every flight on the phone, newest first, with its entries. It opens from a button on Setup, not a sixth tab.
 - D29 One exception to the three tones: when a Save is refused, the first missing row gets a brief red flash around its border. The list scrolls so that row sits about an inch below the top.
+- D30 Connecting a Log Sheet reads the flight IDs in it, so that day's numbers carry on after a reinstall instead of restarting at 01. Numbers are only ever raised.
 
-Open, needed by the build step named:
-- O10 (step 8) Reinstalling the app on a day already flown starts that day's numbers at 01 again. Decide in step 8 whether to read the used IDs from the Sheet.
+Decided (Rob, Dec 23):
+- D31 (was O16) The app's permanent ID for Apple and Google is `com.calypsomontereybay.checklist`.
+- D32 (was O17) One Google account is signed in at a time. Entries for another account wait on the phone until it signs in again.
+- D33 (was O18) Icons follow Rob's photos. The Striver Mini is the VTOL version: nose propeller, tail on the body. The E400 has a rear propeller, and its two lift booms carry the tail.
 
 Open, doesn't block the build:
 - Q9 and Q10 The GPS-loss row reminds the pilot to check the setting. Whether each aircraft meets the permit's "loiter on GPS loss" is for Rob to confirm; the M300 is expected to switch to ATTI.
@@ -258,6 +262,6 @@ Open, doesn't block the build:
 5. Local storage and outbox (stored half of AC-10.2, 10.4 and 11.1; AC-10.8, 11.4; restart halves of AC-5.2, 5.3, 6.3 and 8.1).
 6. Sheet row builder and Sheets sync with fake client (AC-10.2 to 10.5; the sending half of 11.1 and 11.2; the Sheet columns for AC-6.5, 6.6 and 8.3).
 7. UI tabs and theme, component tests for the tab flow (AC-11.5 and the on-screen half of sections 4 to 8 and 10).
-8. The drawings from section 3 (drone icons, faint grid, dashed flight path; moved here by Rob, Dec 22). Google sign-in and real Sheet (AC-11.3; the sign-in half of 11.1 and 11.2), tested by hand on the phone. Needs a development build; Google sign-in doesn't run in Expo Go.
+8. The drawings from section 3 (drone icons, faint grid, dashed flight path; moved here by Rob, Dec 22). Google sign-in and real Sheet (AC-11.3, 11.6; the sign-in half of 11.1 and 11.2), tested by hand on the phone. Needs a development build; Google sign-in doesn't run in Expo Go.
 9. E2E flow on an Android emulator, then the iOS simulator on a Mac.
 10. Builds: Android APK for direct install; iPhone build for Rob's phone under the paid Apple Developer Program, with TestFlight if other iPhones need it.

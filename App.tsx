@@ -3,12 +3,14 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import googleFile from './config/google.json';
 import vehiclesFile from './config/vehicles.json';
 import { parseVehicles } from './src/core/vehicles';
 import { expoNotifier } from './src/notifications/expoNotifier';
 import { openExpoDb } from './src/storage/expoDb';
 import { openStore } from './src/storage/store';
-import { notConnected } from './src/sync/notConnected';
+import { googleAccount } from './src/sync/googleAccount';
+import { googleSheets } from './src/sync/googleSheets';
 import { startSyncTriggers } from './src/sync/triggers';
 import { ChecklistApp } from './src/ui/ChecklistApp';
 import { Notice } from './src/ui/parts/Notice';
@@ -21,12 +23,14 @@ function setTimer(run: () => void, ms: number): () => void {
   return () => clearTimeout(timer);
 }
 
-/** Connects the phone's storage, clock and alerts to the screens. */
+/** Connects the phone's storage, clock and alerts, and Google, to the screens. */
 function start(): Session | string {
   try {
     const vehicles = parseVehicles(vehiclesFile);
     const store = openStore(openExpoDb('checklist.db'), vehicles);
-    return createSession({ store, vehicles, notifier: expoNotifier, now: Date.now, newId: randomUUID, client: notConnected, setTimer, sheet: null });
+    const google = googleAccount(googleFile.iosClientId);
+    const client = googleSheets({ fetch, getPass: google.getPass, setTimer });
+    return createSession({ store, vehicles, notifier: expoNotifier, now: Date.now, newId: randomUUID, client, google, setTimer });
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }

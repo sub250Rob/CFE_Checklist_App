@@ -12,6 +12,7 @@ import {
   warnings,
 } from '../../core/checklist';
 import type { TabProps } from '../ChecklistApp';
+import { FlightPath } from '../drawings/FlightPath';
 import { moment, stopwatch } from '../format';
 import { Button } from '../parts/Button';
 import { Corners } from '../parts/Corners';
@@ -50,6 +51,7 @@ export function Fly(props: TabProps) {
     <Page>
       <Words big>{currentFlightId(state, now)}</Words>
       {warnings(checklist, aircraft, now).includes('pre_flight_not_saved') && <Notice text="Pre-flight is not saved yet." />}
+      <FlightPath />
       <Corners>
         <Words gold={overrun} style={styles.timer}>
           {stopwatch(timer?.elapsedMs ?? 0)}

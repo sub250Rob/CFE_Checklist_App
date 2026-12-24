@@ -1,147 +1,98 @@
-# PLAN: build step 7, the screens
+# PLAN: build step 8, the drawings, Google sign-in and the real Log Sheet
 
-Status: part 1 approved by Rob and built Dec 22, 2026; he checked it on his iPhone and asked for four changes (keyboard covering low fields, missing row an inch lower, a red flash on it, larger note buttons). Part 2 is built too, and his iPhone check of it is still to do. Question 2 is answered: a read-only History page, opened from Setup (D28). Question 1 is answered: ask first (D27). Question 2 is open: Rob likes a History page and is deciding on it before part 2. The drawings (drone icons, grid, flight path) and `react-native-svg` move to step 8.
-Spec: SPEC.md sections 3, 4, 5 to 8, 10, 11 and 14 (step 7). Steps 1 to 6 are built.
+Status: approved by Rob on Dec 23. The code for both parts is written and its tests pass. Still to do: the Google Cloud setup (Rob), then the checks by hand, which are the first time the app talks to Google.
+Spec: SPEC.md sections 3, 5, 10, 11 and 14 (step 8). Steps 1 to 7 are built.
 
 ## What this step delivers
-The real app: five tabs in navy, cream and gold, replacing the temporary check page. All the rules are already built and tested; this step puts them on screen.
+- **Part 1, the drawings:** aircraft icons, the faint grid and the dashed flight path. Runs in Expo Go, and needs nothing from Google.
+- **Part 2, Google:** sign in, make or reconnect a Log Sheet, and really send the waiting entries. Needs the Google Cloud project below and a development build: our own copy of the app, put on the iPhone from the Mac by cable. From then on that build replaces Expo Go.
 
-It is built in two parts, so you can try the first on your iPhone before the second is built on top of it:
-- **Part 1:** the look, the tab bar, Setup, Payload and Pre-flight, with Save.
-- **Part 2:** Fly, Post-flight, the sync marks and the button for stuck entries.
+Carried over from step 7: the keyboard fix. It worked in the iPhone simulator on Dec 23; a quick look on Rob's phone will settle it.
 
-Already answered (Rob, Dec 22): stuck entries get a button that sends them to the current Log Sheet after confirming (D25), and times look like `2026-12-22T14:05:09TZ-8:00` (D26, already built).
+Already answered (Rob, Dec 22): on connecting a Log Sheet, the app reads the flight IDs in it, so numbers carry on after a reinstall (D30).
 
-## Questions for Rob
-1. **Should Payload Reset ask first? (O14)** It erases the soak and the calibration, and a new soak takes 10 minutes. The spec doesn't ask for a confirmation there.
-   - Suggested: ask first once the soak has started. With only lens and SD card checked, it resets at once.
-   - Alternative: never ask. One tap less, but a stray tap with gloves costs you the soak and the calibration.
-2. **Which saved entries does the app show? (O15)** The spec asks for a gold mark on synced entries, but not where they're listed.
-   - Suggested: Pre-flight and Post-flight each list the entries saved for the current flight, with the time and a gold mark once synced. Setup shows how many are waiting in total. Older flights are in the Log Sheet.
-   - Alternative: also add a History screen with every entry on the phone. Useful with no signal, but it's one more screen to build and test.
+## Answers from Rob (Dec 23)
+1. The app's permanent ID is `com.calypsomontereybay.checklist` (D31).
+2. One Google account is signed in at a time (D32).
+3. The planes are drawn from Rob's photos (D33).
 
-The rest of this plan uses the suggested answers.
+## The drawings
+All of them are thin gold lines on navy with no fill, seen from above, and hidden from screen readers.
+- **Aircraft icons**, on the four Setup buttons and beside the flight ID at the top of Setup. On the chosen button, which is filled gold, the lines are navy.
+  - M300: slim body, four arms in an X, a circle for each propeller, two batteries at the back, a camera at the front.
+  - Striver Mini and E400: long straight wing, slim body and tail, with lift propellers on two booms. The E400's wing is drawn longer, and its booms carry the tail.
+  - Custom: a plain X frame with a square centre plate and four propellers.
+- **Grid:** thin cream lines at about 6% strength, 24 points apart, behind every tab. It stays still while the page scrolls.
+- **Flight path:** a dashed gold line on Fly, above the timer. It leaves a launch pad, flies survey passes back and forth, and returns to the pad.
 
-## The screens
-```
- SETUP                          PRE-FLIGHT
-+-----------------------------+ +-----------------------------+
-| E400-261222-02              | | E400-261222-02        12/24 |
-| [ M300   ] [ Striver Mini ] | | ! Payload not finished      |
-| [ E400 # ] [ Custom       ] | | AIRFRAME                    |
-|                             | | [#] Props: no damage   note |
-| Build profile (Custom only) | | [ ] Motors: no damage  note |
-|  Hex v2  HEXV    edit  +new | |     "nick on motor 3"       |
-|                             | | ...                         |
-| [ New flight ]              | | Planned time  [ 25 ] min    |
-|                             | | General notes [          ]  |
-| Log Sheet: not connected    | | [ Save ]          [ Reset ] |
-| 2 entries waiting           | | Saved 14:05  synced *       |
-+-----------------------------+ +-----------------------------+
-| Setup Payload Pre  Fly Post | | Setup Payload Pre  Fly Post |
-|       7:42  12/24 0/1  0/4  | |       7:42  12/24 0/1  0/4  |
-+-----------------------------+ +-----------------------------+
+## Google Cloud setup (Rob)
+Menu names can differ a little. If Google asks for something not listed, stop and ask.
+1. Go to console.cloud.google.com with a Google account you will keep for years. Your own or a Calypso account is safer than UCSC, which may not allow projects and which you could lose.
+2. Make a project named `Calypso Checklist`.
+3. APIs & Services, Library: enable **Google Sheets API** and **Google Drive API**.
+4. Google Auth Platform, Get started: app name `Calypso Checklist`, your email for support and contact, audience **External**. Don't upload a logo, because that starts a Google review.
+5. Data Access: add only the scope `https://www.googleapis.com/auth/drive.file`. Then Audience: **Publish app**, so the status is "In production". In Testing, sign-ins expire after 7 days.
+6. Clients, Create client: type **iOS**, name `iPhone`, bundle ID `com.calypsomontereybay.checklist`. Leave the App Store ID and Team ID empty.
+7. Send Claude the iOS **client ID** (it ends in `.apps.googleusercontent.com`). It isn't a secret. Never send or save a client *secret* here; the iPhone client doesn't have one.
 
- FLY                            POST-FLIGHT
-+-----------------------------+ +-----------------------------+
-| ! Pre-flight not saved      | | E400-261222-02          2/4 |
-|                             | | ( ) Flying again            |
-|           18:24             | | [#] Disarm confirmed   note |
-|        of 25:00 planned     | | [#] Airframe and props ...  |
-| [#] Armed                   | | General notes [          ]  |
-| [ Landed ]        [ Reset ] | | [ Save ]          [ Reset ] |
-+-----------------------------+ +-----------------------------+
-```
-Payload has the same layout as Pre-flight, with the countdown on the soak row and no Save.
+The Android client needs the fingerprint of the key that signs the APK, so it's made in step 10.
 
-## Rules this plan fixes
-The spec leaves these details open. Approving the plan approves them.
-
-Look
-- **Colours are the ones on the check page:** navy `#0B1F3A`, cream `#F5EDD8`, gold `#C9A24B`. They sit in one file. If your card has exact codes, send them and I'll use those.
-- **Text is never cream on gold**, because that is hard to read. Checked rows are gold with navy text.
-- **The font is each phone's own mono font** (Menlo on iPhone), so there is no font to install.
-- **Rows are at least 56 points tall**, bigger than Apple's 44-point minimum, for gloves. Text grows with the phone's text size setting.
-- **The app draws its own "are you sure" boxes**, because the phone's own are white and blue.
-
-Use
-- **The whole row checks and unchecks it.** A separate note button at the right opens a text box under the row.
-- **Save says why it can't save.** With rows missing a check or note, it says how many, outlines them in gold and scrolls to the first. With nothing new to save, it's dimmed.
-- **A failed store is shown at once** and stays until the next change works.
-- **With no aircraft chosen**, the other tabs say to choose one on Setup.
-- **After a landing is logged**, Armed is replaced by a New flight button on Fly (D19).
-- **The Payload badge shows the countdown** while the soak runs, then the count.
-- **The app opens on Setup** each time, with your checks as you left them.
-
-Google
-- **Setup says "Log Sheet: not connected"** until step 8. Entries you save before then wait on the phone, and go to the first Log Sheet you connect (D21). That includes test entries.
-- **The real app starts with its own empty storage**, so what you tapped on the check page doesn't carry over.
-- **The stuck-entries button appears only when another Log Sheet is connected.** You can't see it on your phone until step 8; until then it's tested against the stand-in.
+## On the Mac (part 2)
+- Rob: Xcode, Settings, Accounts: sign in with the Apple ID. A free account is enough to test, but the app then stops opening after 7 days. The paid membership removes that.
+- Claude: install CocoaPods with Homebrew (needed to build for iPhone), and Apple's iPhone simulator through Xcode, a download of several GB. With the simulator Claude can check the keyboard, scrolling and layout before asking Rob to.
 
 ## New libraries
-| Library | For |
-| --- | --- |
-| `react-native-safe-area-context` | Keeps content clear of the notch and the home bar |
-| `expo-crypto` | Makes each entry's unique ID |
-| `@testing-library/react-native` | Tests only: taps and reads the screens like a user |
+| Library | Why | From |
+| --- | --- | --- |
+| `react-native-svg` | The drawings | Software Mansion; the version Expo recommends |
+| `@react-native-google-signin/google-signin` | Google's own sign-in screen; keeps the sign-in in the phone's secure storage | The widely used one that Expo's guide lists. Free version |
+| `expo-dev-client` | The development build | Expo |
 
-The first is made outside Expo, but Expo recommends and version-matches it. All work in Expo Go. There is no navigation library: five tabs don't need one.
+Sheets and Drive are called with plain web requests, so no Google library is needed for them.
+
+## Rules this plan fixes
+1. **Connecting.** After sign-in the app lists the Log Sheets it made in that account, newest first, and offers "Make a new Log Sheet". It never picks one by itself.
+2. **A new Log Sheet** is named `Calypso flight log` and has the Inspections and Items tabs with their headers. The pilot can rename it. If the reply to making one is lost, the app lists the Sheets again instead of making a second.
+3. **Flight numbers (D30).** Connecting reads the flight_id column and raises the phone's last number for each aircraft and day to the highest found, never lowers it. If that read fails, the Sheet isn't connected and the app says so. An ID already used on this phone is never changed, so connect before the first flight after a reinstall. Flights that never reached the Sheet can't be known.
+4. **Remembered.** The account and Log Sheet are stored on the phone and survive a restart. Setup shows both. No signal never signs anyone out.
+5. **Signing out or switching** leaves every entry where it is. Entries for an account that isn't signed in are shown as stuck, with its name.
+6. **A Log Sheet in Drive's trash counts as deleted.** Google may still accept rows there, and they would vanish when the trash empties.
+7. **What Google's answers mean.** Busy (429): try later. Refused sign-in (401): get a fresh pass once, then ask the pilot to sign in. Not allowed or not found (403, 404): stuck, except when Google says it's a rate limit. A server error or 30 seconds of silence while adding rows counts as a lost reply, so the 3-minute wait applies.
+8. **Notes are always text.** A note starting with `=` never becomes a formula.
+9. **A cancelled sign-in** changes nothing and shows no error. Google treats some blocked sign-ins, and a signal lost at the last moment, as cancelled, so those are silent too. A sign-in blocked by UCSC says the organisation doesn't allow the app, and to use another account.
+10. **One sign-in at a time.** Nothing syncs while Google's sign-in screen is open, because the library would lose track of the sign-in.
 
 ## Files
-| File | Holds |
+| File | What it does |
 | --- | --- |
-| `App.tsx` | Connects the phone's storage, clock, alerts and sync to the screens |
-| `src/ui/theme.ts` | The three colours, text sizes and spacing |
-| `src/ui/session.ts` | Runs each tap through core, stores it and updates the soak alert. Part 2 adds the sync |
-| `src/ui/ChecklistApp.tsx` | The tab bar, badges and the current tab |
-| `src/ui/tabs/` | One file per tab, plus the build profile form |
-| `src/ui/parts/Page.tsx` | The scrolling page every tab uses; keeps the field being typed in above the keyboard |
-| `src/ui/parts/` | Row, buttons, warning, confirm box, icons and frame |
-| `src/ui/__tests__/` | One test file per tab, plus one for the whole flow |
-| `src/storage/store.ts` | Gains `moveWaiting(from, to)` and the entries for one flight |
-| `src/sync/syncer.ts` | Tells the screens when something has synced, including on a retry |
+| `src/ui/drawings/` | `AircraftIcon.tsx`, `Grid.tsx`, `FlightPath.tsx` |
+| `src/core/flightId.ts` | Raise the last numbers from a list of flight IDs |
+| `src/sync/googleSheets.ts` | The real `SheetsClient`, plus list and make Log Sheets. Takes `fetch` and a way to get a pass, so tests can stand in for both |
+| `src/sync/googleAccount.ts` | Sign in, sign out, get a pass. The only file that uses the sign-in library |
+| `src/storage/store.ts` | Remember the connected Log Sheet, apart from `AppState` |
+| `src/ui/session.ts`, `src/ui/tabs/LogSheet.tsx` | Connect, switch and show the account and Log Sheet |
+| `config/google.json` | The iPhone client ID |
+| `src/ui/connecting.ts` | Signing in, choosing and making a Log Sheet; part of the session |
+| `app.json`, `app.config.js`, `App.tsx` | App ID; sign-in setup, made from the client ID; the real client in place of `notConnected.ts`, which is gone |
 
-## Acceptance criteria covered
-| Criterion | In this step |
-| --- | --- |
-| AC-4.1 to 4.4 Rows, badges, Reset | On screen; the rules are built |
-| AC-5.1, 5.2, 5.7 to 5.11, 5.13 Aircraft, profiles, New flight | On screen, including asking first and messages |
-| AC-6.1 to 6.4, 6.8 to 6.10 Payload | On screen, with countdown, lock and warnings |
-| AC-8.1, 8.2, 8.4 to 8.10 Fly and Post-flight | On screen |
-| AC-10.1, 10.6 to 10.8 Save | On screen, with reasons and failures shown |
-| Section 10.3 Gold marks and waiting count | Full, against the stand-in |
-| AC-11.5 (new) Stuck entries | Full, against the stand-in |
+## Tests, written first
+1. Flight numbers: a Sheet with E400-261222-02 makes the next one 03; a higher number on the phone stays; other aircraft and days are separate; cells that aren't flight IDs are ignored (AC-11.6).
+2. The Google client with a stand-in for `fetch`: the exact requests; columns found by header; both tabs added in one request; `=` stays text; each answer in rule 7; trash; the 30-second limit.
+3. Connecting: list, make, reconnect without touching old rows (AC-11.3), a failed read, a lost reply while making one, and still connected after a restart.
+4. Accounts: the switch warning, entries of the first account going when it returns (AC-11.1), cancelled and blocked sign-ins (AC-11.2).
+5. Drawings: each aircraft shows its own icon, and none is read out.
+Then the mutation check, the full suite, typecheck and lint. No automated test calls Google.
 
-## Tests to write first
-They render the real screens with a real test database, a fake clock, and the stand-in for Google.
+## By hand, with a throwaway Log Sheet
+On Rob's iPhone: a UCSC and a personal account; make a Log Sheet and see entries A, B, C arrive in order; save in airplane mode, then reconnect; delete the app, reinstall, reconnect, and see the next flight number carry on; trash the Log Sheet and see the entries reported as stuck; still signed in after 8 days.
 
-Part 1
-1. Tapping a row checks it, tapping again clears it, and the badge follows. (AC-4.1)
-2. Every tab but Setup has Reset, and Reset leaves the other tabs alone. (AC-4.2, 4.4)
-3. Pre-flight Reset is dimmed with unsaved changes and works right after Save. (AC-4.3)
-4. Each aircraft shows its own rows; Custom asks for a build profile first. (AC-5.1, 5.2)
-5. The profile form fills in the code, offers exactly six toggles, and shows why a code is refused. (AC-5.7, 5.11, 5.13)
-6. New flight and switching ask first with something unsaved. Cancel changes nothing. (AC-5.8, 5.9)
-7. The soak counts down on the row and the badge; Calibrated is locked until zero. (AC-6.1, 6.2)
-8. Payload Reset asks first once the soak has started. (O14)
-9. Save with a row missing says how many and outlines it; a note fixes it. (AC-10.1)
-10. A Save that can't be stored shows a message and no saved entry. (AC-10.8)
-11. Closing and reopening shows everything as it was.
+Also by hand, because Google's documentation doesn't say: a note starting with `=` arrives as text; signing in without ticking the Drive box gives the app's own message; what a sign-in blocked by UCSC looks like.
 
-Part 2
-12. Armed starts the timer; it shows the overrun after the planned time; Landed stops it. (AC-8.1, 8.2, 8.5)
-13. Fly warns while Pre-flight is unsaved, and Armed still works. (AC-8.4)
-14. Unchecking Armed and Fly Reset ask first when the times aren't logged. (AC-8.8)
-15. Missing times warn on Post-flight and still save; a late Landed can be saved again. (AC-8.9)
-16. After a logged landing, Fly offers New flight instead of Armed. (AC-8.10)
-17. Flying again hides the two rows. (AC-8.6)
-18. A saved entry gets its gold mark, and the waiting count drops, when it syncs, including on a retry.
-19. A stuck Sheet is named with its reason and entries. Its button asks first, then moves only the waiting ones and sends them. (AC-11.5)
-20. The whole flow: choose E400, soak, Pre-flight, Save, fly, Post-flight, Save, New flight.
-
-## Done when
-For each part: its tests pass, breaking the code on purpose is caught by a test, the full suite, `npx tsc --noEmit`, `npx eslint .` and a trial bundle for both phones are clean, and you've tried it on your iPhone in Expo Go.
+## Once the client ID is here
+1. Put it in `config/google.json`.
+2. `npx expo prebuild --clean -p ios`, then `npx expo run:ios --device` with the iPhone on its cable.
 
 ## Not in this step
-- **Step 8:** the drawings (drone icons, grid, flight path), signing in, creating or finding a Log Sheet, and really sending.
-- **Step 10:** the app's own icon and opening screen. Until then they are Expo's.
+- Android: its sign-in library reuses the last account without asking, so switching needs a sign-out first (step 10).
+- The Android build and its Google client, and finding an iPhone-made Log Sheet from Android (step 10).
+- App icon and opening screen (step 10).

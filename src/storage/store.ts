@@ -8,6 +8,18 @@ export interface Sheet {
   sheetId: string;
 }
 
+/** The Log Sheet that new entries go to. */
+export interface ConnectedSheet extends Sheet {
+  /** What it was called when it was connected. */
+  name: string;
+}
+
+export interface Connection {
+  /** The Google account in use. Null when signed out. */
+  account: string | null;
+  sheet: ConnectedSheet | null;
+}
+
 export interface StoredEntry {
   entry: Entry;
   /** Where it goes. Null until a Sheet is connected. */
@@ -41,6 +53,12 @@ const TABLES = `
     synced_at INTEGER
   );
   CREATE TABLE IF NOT EXISTS unreadable_state (json TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS connection (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    account TEXT NOT NULL,
+    sheet_id TEXT,
+    sheet_name TEXT
+  );
 `;
 
 /** The first version of the entries table had no sent_at. */
@@ -150,9 +168,26 @@ export function openStore(db: Db, vehicles: Vehicles) {
       );
     },
 
-    /** Gives this Sheet to the entries saved before any was connected. */
-    connectSheet({ account, sheetId }: Sheet): void {
-      db.run('UPDATE entries SET account = ?, sheet_id = ? WHERE account IS NULL', [account, sheetId]);
+    connection(): Connection {
+      const [row] = db.all<{ account: string; sheet_id: string | null; sheet_name: string | null }>('SELECT * FROM connection');
+      if (!row) return { account: null, sheet: null };
+      const { account, sheet_id: sheetId, sheet_name: name } = row;
+      return { account, sheet: sheetId === null ? null : { account, sheetId, name: name ?? '' } };
+    },
+
+    /** Another account, or none. No Log Sheet is connected after this. Entries stay where they are. */
+    setAccount(account: string | null): void {
+      if (account === null) db.exec('DELETE FROM connection');
+      else db.run('INSERT OR REPLACE INTO connection (id, account) VALUES (1, ?)', [account]);
+    },
+
+    /** Connects a Log Sheet and gives it the entries saved before any was connected. Stores the state with it, or neither. */
+    connect({ account, sheetId, name }: ConnectedSheet, state: AppState): void {
+      db.transaction(() => {
+        db.run('INSERT OR REPLACE INTO connection (id, account, sheet_id, sheet_name) VALUES (1, ?, ?, ?)', [account, sheetId, name]);
+        db.run('UPDATE entries SET account = ?, sheet_id = ? WHERE account IS NULL', [account, sheetId]);
+        writeState(state);
+      });
     },
   };
 }

@@ -1,5 +1,7 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import type { VehicleId } from '../../core/types';
+import { AircraftIcon } from '../drawings/AircraftIcon';
 import { DIMMED, GOLD, NAVY, TAP_HEIGHT } from '../theme';
 import { Words } from './Words';
 
@@ -10,9 +12,11 @@ interface Props {
   /** Filled gold: the chosen one, or the main action. */
   filled?: boolean;
   selected?: boolean;
+  /** Draws this aircraft beside the label. */
+  aircraft?: VehicleId;
 }
 
-export function Button({ label, onPress, disabled = false, filled = false, selected }: Props) {
+export function Button({ label, onPress, disabled = false, filled = false, selected, aircraft }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,6 +26,11 @@ export function Button({ label, onPress, disabled = false, filled = false, selec
       onPress={onPress}
       style={({ pressed }) => [styles.button, filled && styles.filled, (disabled || pressed) && styles.dimmed]}
     >
+      {aircraft && (
+        <View style={styles.icon}>
+          <AircraftIcon id={aircraft} color={filled ? NAVY : GOLD} />
+        </View>
+      )}
       <Words style={[styles.label, filled && styles.onGold]}>{label}</Words>
     </Pressable>
   );
@@ -37,6 +46,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  icon: { position: 'absolute', left: 12 },
   filled: { backgroundColor: GOLD },
   dimmed: { opacity: DIMMED },
   label: { textAlign: 'center' },

@@ -4,11 +4,20 @@ const MINUTE = 60_000;
 
 export type Cell = string | number | null;
 
+/** The columns of the Inspections tab, in the order a new Log Sheet has them. */
+export const INSPECTION_COLUMNS = [
+  'entry_id', 'flight_id', 'saved_at', 'aircraft', 'build_profile', 'phase', 'checked', 'total', 'unchecked_items', 'general_notes',
+  'lens_clean', 'sd_installed', 'soak_start_at', 'soak_end_at', 'calibrated_at', 'planned_min', 'actual_min', 'takeoff_at', 'landing_at',
+] as const;
+export const ITEM_COLUMNS = ['entry_id', 'flight_id', 'item_id', 'group', 'label', 'status', 'note'] as const;
+
 /** One row of a Log Sheet tab, by column name. */
 export type SheetRow = Record<string, Cell>;
+type InspectionRow = Record<(typeof INSPECTION_COLUMNS)[number], Cell>;
+type ItemRow = Record<(typeof ITEM_COLUMNS)[number], Cell>;
 
 /** An entry as the Log Sheet holds it. */
-export function sheetRows(entry: Entry): { inspection: SheetRow; items: SheetRow[] } {
+export function sheetRows(entry: Entry): { inspection: InspectionRow; items: ItemRow[] } {
   const own = entry.rows.filter((row) => !isPayload(row));
   const unchecked = own.filter((row) => !row.checked);
   const payloadCheck = (id: string): Cell => {

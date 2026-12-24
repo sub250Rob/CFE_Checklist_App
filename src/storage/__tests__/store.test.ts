@@ -189,14 +189,14 @@ describe('which Sheet an entry goes to', () => {
 
   test('AC-11.1: an entry keeps the Sheet it was saved under when another is connected', () => {
     storeThree([ucsc, personal, ucsc]);
-    reopen().connectSheet(personal);
+    reopen().connect({ ...personal, name: 'Mine' }, newAppState());
     expect(sheets()).toEqual([ucsc, personal, ucsc]);
   });
 
   test('AC-11.4: entries with no Sheet go to the first one connected', () => {
     storeThree([null, personal, null]);
-    open().connectSheet(ucsc);
-    open().connectSheet(personal);
+    open().connect({ ...ucsc, name: 'Lab' }, newAppState());
+    open().connect({ ...personal, name: 'Mine' }, newAppState());
     expect(sheets()).toEqual([ucsc, personal, ucsc]);
   });
 });
@@ -248,4 +248,36 @@ test('AC-11.5: moving stuck entries changes only the waiting ones of that Sheet,
   // The same Sheet through another account is a different place.
   open().moveWaiting({ account: 'personal', sheetId: 'sheet-new' }, ucsc);
   expect(open().entries().map((s) => s.sheet)).toEqual([ucsc, other, personal]);
+});
+
+describe('the connection to Google', () => {
+  const log = { ...ucsc, name: 'Calypso flight log' };
+
+  test('is empty at first, and is kept when reopened', () => {
+    expect(open().connection()).toEqual({ account: null, sheet: null });
+    open().setAccount('ucsc');
+    expect(reopen().connection()).toEqual({ account: 'ucsc', sheet: null });
+    open().connect(log, newAppState());
+    expect(reopen().connection()).toEqual({ account: log.account, sheet: log });
+  });
+
+  test('another account, or none, starts without a Log Sheet', () => {
+    open().connect(log, newAppState());
+    open().setAccount('personal');
+    expect(open().connection()).toEqual({ account: 'personal', sheet: null });
+    open().setAccount(null);
+    expect(reopen().connection()).toEqual({ account: null, sheet: null });
+  });
+
+  test('connecting stores the Sheet, its entries and the raised numbers together or not at all', () => {
+    storeThree([null, null, null]);
+    const raised = { ...newAppState(), lastNumbers: { 'E400-261222': 7 } };
+    db.exec("CREATE TRIGGER full BEFORE INSERT ON state BEGIN SELECT RAISE(ABORT, 'full'); END");
+    expect(() => open().connect(log, raised)).toThrow('full');
+    expect(open().connection()).toEqual({ account: null, sheet: null });
+    expect(open().entries().map((s) => s.sheet)).toEqual([null, null, null]);
+    db.exec('DROP TRIGGER full');
+    open().connect(log, raised);
+    expect(reopen().load().state.lastNumbers).toEqual({ 'E400-261222': 7 });
+  });
 });

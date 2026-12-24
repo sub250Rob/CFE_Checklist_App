@@ -28,3 +28,13 @@ function twoDigits(value: number): string {
 export function isCodeUsed(code: string, lastNumbers: LastNumbers): boolean {
   return Object.keys(lastNumbers).some((day) => day.startsWith(`${code}-`));
 }
+
+/** The last numbers, raised to the highest found in these flight IDs and never lowered. Other text is ignored. */
+export function raiseLastNumbers(lastNumbers: LastNumbers, flightIds: readonly string[]): LastNumbers {
+  const raised = { ...lastNumbers };
+  for (const id of flightIds) {
+    const [, day, digits] = /^([A-Z0-9]{4}-\d{6})-(\d{2,})$/.exec(id) ?? [];
+    if (Number(digits) > (raised[day] ?? 0)) raised[day] = Number(digits);
+  }
+  return raised;
+}
